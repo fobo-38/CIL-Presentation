@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live Slideshow</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+  }
+
+  #slideshow {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #slideshow img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    transition: opacity 0.5s ease;
+  }
+
+  #controls {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    padding: 20px;
+    background: linear-gradient(transparent, rgba(0,0,0,0.7));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    z-index: 10;
+  }
+
+  body:hover #controls { opacity: 1; }
+  .control-group { display: flex; align-items: center; gap: 12px; }
+
+  button {
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.3);
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background 0.2s;
+  }
+
+  button:hover { background: rgba(255,255,255,0.3); }
+  label { color: rgba(255,255,255,0.8); font-size: 14px; }
+
+  input[type="number"] {
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.3);
+    color: #fff;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 14px;
+    width: 60px;
+    text-align: center;
+  }
+
+  #status {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    color: rgba(255,255,255,0.6);
+    font-size: 14px;
+    z-index: 10;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  body:hover #status { opacity: 1; }
+
+  /* Config */
+  #config-screen {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.95);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+
+  #config-box {
+    background: #1a1a2e;
+    border: 1px solid #333;
+    border-radius: 12px;
+    padding: 40px;
+    max-width: 550px;
+    width: 90%;
+  }
+
+  #config-box h1 { color: #fff; margin-bottom: 8px; font-size: 24px; }
+  #config-box p { color: #aaa; font-size: 14px; margin-bottom: 16px; line-height: 1.5; }
+
+  #config-box label {
+    color: #ccc;
+    font-size: 14px;
+    display: block;
+    margin-bottom: 6px;
+    margin-top: 16px;
+  }
+
+  #config-box input[type="text"] {
+    width: 100%;
+    padding: 10px 14px;
+    background: #16162a;
+    border: 1px solid #444;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 13px;
+    font-family: monospace;
+    word-break: break-all;
+  }
+
+  #config-box input[type="text"]:focus { outline: none; border-color: #64b4ff; }
+  .hint { color: #666; font-size: 12px; margin-top: 4px; }
+
+  .input-row { display: flex; gap: 12px; align-items: flex-end; }
+  .input-row .input-group { flex: 1; }
+  .input-row .input-group.small { flex: 0 0 80px; }
+
+  #start-btn {
+    margin-top: 28px;
+    width: 100%;
+    padding: 12px;
+    background: #64b4ff;
+    color: #000;
+    border: none;
+    border-radius: 6px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  #start-btn:hover { background: #4da3ee; }
+  #error-msg { color: #ff6b6b; font-size: 13px; margin-top: 12px; display: none; }
+
+  #loading-text {
+    color: rgba(255,255,255,0.5);
+    font-size: 18px;
+  }
+
+  /* Hidden iframes for JSONP loading */
+  .hidden-frame {
+    position: absolute;
+    width: 0;
+    height: 0;
+    border: none;
+    opacity: 0;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<!-- Config -->
+<div id="config-screen">
+  <div id="config-box">
+    <h1>🖼️ Live Slideshow</h1>
+    <p>Paste your <strong style="color:#64b4ff;">CSV URL</strong> and your <strong style="color:#64b4ff;">Apps Script Web App URL</strong> below.</p>
+
+    <label>Published Google Sheet CSV URL</label>
+    <input type="text" id="csv-url-input" placeholder="https://docs.google.com/spreadsheets/d/e/...pub?output=csv">
+
+    <label>Apps Script Web App URL</label>
+    <input type="text" id="proxy-url-input" placeholder="https://script.google.com/macros/s/.../exec">
+
+    <div class="input-row" style="margin-top:16px;">
+      <div class="input-group">
+        <label style="margin-top:0;">Image Column</label>
+        <input type="text" id="img-col-input" value="4">
+        <div class="hint">Which column has the Drive URLs?</div>
+      </div>
+      <div class="input-group small">
+        <label style="margin-top:0;">Slide (sec)</label>
+        <input type="text" id="duration-input" value="5">
+      </div>
+      <div class="input-group small">
+        <label style="margin-top:0;">Refresh (sec)</label>
+        <input type="text" id="refresh-input" value="30">
+      </div>
+    </div>
+
+    <div id="error-msg"></div>
+    <button id="start-btn">Start Slideshow</button>
+  </div>
+</div>
+
+<!-- Slideshow -->
+<div id="slideshow">
+  <span id="loading-text">Loading...</span>
+  <img id="current-image" src="" alt="" style="display:none;">
+</div>
+
+<!-- Status -->
+<div id="status">
+  <span id="slide-counter">0 / 0</span> &nbsp;|&nbsp;
+  <span id="refresh-status">waiting...</span>
+</div>
+
+<!-- Controls -->
+<div id="controls">
+  <div class="control-group">
+    <button id="play-pause-btn">⏸ Pause</button>
+    <button id="prev-btn">◀ Prev</button>
+    <button id="next-btn">Next ▶</button>
+  </div>
+  <div class="control-group">
+    <label>Slide (sec):</label>
+    <input type="number" id="duration-live" value="5" min="1" max="60">
+    <label>Refresh (sec):</label>
+    <input type="number" id="refresh-live" value="30" min="5" max="600">
+  </div>
+</div>
+
+<script>
+  let fileIds = [];
+  let blobCache = {};
+  let currentIndex = 0;
+  let isPlaying = true;
+  let slideDuration = 5000;
+  let refreshInterval = 30000;
+  let slideTimer = null;
+  let refreshTimer = null;
+  let csvUrl = '';
+  let proxyUrl = '';
+  let imageColumn = 3;
+
+  const configScreen = document.getElementById('config-screen');
+  const imgEl = document.getElementById('current-image');
+  const loadingText = document.getElementById('loading-text');
+  const slideCounter = document.getElementById('slide-counter');
+  const refreshStatus = document.getElementById('refresh-status');
+  const playPauseBtn = document.getElementById('play-pause-btn');
+  const errorMsg = document.getElementById('error-msg');
+
+  // --- CSV parser ---
+  function parseCsv(text) {
+    const rows = [];
+    text.split('\n').forEach(line => {
+      const row = [];
+      let cur = '', inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        if (line[i] === '"') inQ = !inQ;
+        else if (line[i] === ',' && !inQ) { row.push(cur.trim()); cur = ''; }
+        else cur += line[i];
+      }
+      row.push(cur.trim());
+      rows.push(row);
+    });
+    return rows;
+  }
+
+  // --- Extract file ID ---
+  function extractFileId(url) {
+    const m = url.match(/open\?id=([a-zA-Z0-9_-]+)/) ||
+              url.match(/\/d\/([a-zA-Z0-9_-]+)/) ||
+              url.match(/id=([a-zA-Z0-9_-]+)/);
+    return m ? m[1] : null;
+  }
+
+  // --- Fetch image via local PHP proxy ---
+  async function fetchImageViaJsonp(fileId) {
+    if (blobCache[fileId]) return Promise.resolve(blobCache[fileId]);
+
+    return new Promise(async (resolve) => {
+      try {
+        const url = `http://localhost/Presentation-CIL/proxy.php?id=${fileId}`;
+        const res = await fetch(url);
+        if (!res.ok) {
+          console.error(`Proxy returned ${res.status} for ${fileId}`);
+          resolve(null);
+          return;
+        }
+        const blob = await res.blob();
+        const objUrl = URL.createObjectURL(blob);
+        blobCache[fileId] = objUrl;
+        resolve(objUrl);
+      } catch (err) {
+        console.error(`Error fetching ${fileId}:`, err);
+        resolve(null);
+      }
+    });
+  }
+
+  // --- Fetch CSV, extract file IDs ---
+  async function fetchFileIds() {
+    try {
+      refreshStatus.textContent = 'refreshing...';
+      const res = await fetch(csvUrl);
+      if (!res.ok) throw new Error('Bad response');
+      const text = await res.text();
+      const rows = parseCsv(text);
+
+      const ids = [];
+      for (let i = 1; i < rows.length; i++) {
+        const val = rows[i][imageColumn];
+        if (val && val.startsWith('http')) {
+          const id = extractFileId(val);
+          if (id) ids.push(id);
+        }
+      }
+
+      fileIds = ids;
+      refreshStatus.textContent = `refreshed: ${new Date().toLocaleTimeString()} (${fileIds.length} images)`;
+
+      // Preload uncached images in background
+      ids.forEach(id => { if (!blobCache[id]) fetchImageViaJsonp(id); });
+
+      return ids.length > 0;
+    } catch (err) {
+      refreshStatus.textContent = 'refresh failed';
+      console.error(err);
+      return false;
+    }
+  }
+
+  // --- Show current image ---
+  async function showCurrentImage() {
+    if (fileIds.length === 0) return;
+    slideCounter.textContent = `${currentIndex + 1} / ${fileIds.length}`;
+
+    const url = await fetchImageViaJsonp(fileIds[currentIndex]);
+    if (url) {
+      imgEl.style.opacity = 0;
+      setTimeout(() => {
+        imgEl.src = url;
+        imgEl.style.display = 'block';
+        loadingText.style.display = 'none';
+        imgEl.style.opacity = 1;
+      }, 250);
+    } else {
+      // Skip failed, try next
+      setTimeout(() => {
+        currentIndex = (currentIndex + 1) % fileIds.length;
+        showCurrentImage();
+      }, 1000);
+    }
+  }
+
+  // --- Start ---
+  document.getElementById('start-btn').addEventListener('click', async () => {
+    csvUrl = document.getElementById('csv-url-input').value.trim();
+    proxyUrl = document.getElementById('proxy-url-input').value.trim();
+    imageColumn = parseInt(document.getElementById('img-col-input').value, 10) - 1;
+    slideDuration = (parseInt(document.getElementById('duration-input').value, 10) || 5) * 1000;
+    refreshInterval = (parseInt(document.getElementById('refresh-input').value, 10) || 30) * 1000;
+
+    document.getElementById('duration-live').value = slideDuration / 1000;
+    document.getElementById('refresh-live').value = refreshInterval / 1000;
+
+    if (!csvUrl || !proxyUrl) {
+      errorMsg.textContent = 'Please paste both URLs.';
+      errorMsg.style.display = 'block';
+      return;
+    }
+
+    errorMsg.style.display = 'none';
+
+    const success = await fetchFileIds();
+    if (!success) {
+      errorMsg.textContent = 'Could not fetch CSV. Check the URL.';
+      errorMsg.style.display = 'block';
+      return;
+    }
+
+    configScreen.style.display = 'none';
+    showCurrentImage();
+    if (isPlaying) startSlideTimer();
+    startRefreshLoop();
+  });
+
+  // --- Timers ---
+  function startSlideTimer() {
+    clearInterval(slideTimer);
+    slideTimer = setInterval(() => {
+      if (fileIds.length === 0) return;
+      currentIndex = (currentIndex + 1) % fileIds.length;
+      showCurrentImage();
+    }, slideDuration);
+  }
+
+  function startRefreshLoop() {
+    clearInterval(refreshTimer);
+    refreshTimer = setInterval(fetchFileIds, refreshInterval);
+  }
+
+  // --- Controls ---
+  playPauseBtn.addEventListener('click', () => {
+    isPlaying = !isPlaying;
+    playPauseBtn.textContent = isPlaying ? '⏸ Pause' : '▶ Play';
+    if (isPlaying) startSlideTimer(); else clearInterval(slideTimer);
+  });
+
+  document.getElementById('prev-btn').addEventListener('click', () => {
+    if (fileIds.length === 0) return;
+    currentIndex = (currentIndex - 1 + fileIds.length) % fileIds.length;
+    showCurrentImage();
+    if (isPlaying) startSlideTimer();
+  });
+
+  document.getElementById('next-btn').addEventListener('click', () => {
+    if (fileIds.length === 0) return;
+    currentIndex = (currentIndex + 1) % fileIds.length;
+    showCurrentImage();
+    if (isPlaying) startSlideTimer();
+  });
+
+  document.getElementById('duration-live').addEventListener('change', function() {
+    slideDuration = (parseInt(this.value, 10) || 5) * 1000;
+    if (isPlaying) startSlideTimer();
+  });
+
+  document.getElementById('refresh-live').addEventListener('change', function() {
+    refreshInterval = (parseInt(this.value, 10) || 30) * 1000;
+    startRefreshLoop();
+  });
+</script>
+</body>
+</html>
