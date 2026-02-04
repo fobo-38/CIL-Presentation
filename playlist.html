@@ -359,7 +359,6 @@
 <div class="container">
   <header>
     <h1>Destress Playlist</h1>
-    <div class="subtitle">Curated songs for relaxation</div>
   </header>
 
   <div class="controls">
@@ -594,7 +593,7 @@
       localStorage.setItem('playlistCsvUrl', csvUrl);
       closeConfig();
       loadSongs();
-      startAutoRefresh(10);
+      startAutoRefresh(15);
     }
   
     document.getElementById('config-modal').addEventListener('click', function(e) {
