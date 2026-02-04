@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Destress Playlist 🎵</title>
+<title>Destress Playlist </title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -337,7 +337,7 @@
   </div>
 </div>
 
-<button class="config-btn" onclick="openConfig()">⚙️</button>
+
 
 <div class="modal" id="config-modal">
   <div class="modal-content">
@@ -353,7 +353,7 @@
 
 <script>
     let allSongs = [];
-    let csvUrl = localStorage.getItem('playlistCsvUrl') || '';
+    let csvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQYsUaTSogIPWWxMMdiAAT1DUfX2cL88YowhQlJv_iC3INFqypSlyExfmYnrm369cXOWcVr22QA67DV/pub?output=csv";
     let autoRefreshInterval = null;
   
     function parseCsv(text) {
