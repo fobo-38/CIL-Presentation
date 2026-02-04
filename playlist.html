@@ -352,199 +352,218 @@
 </div>
 
 <script>
-  let allSongs = [];
-  let csvUrl = localStorage.getItem('playlistCsvUrl') || '';
-
-  function parseCsv(text) {
-    const rows = [];
-    text.split('\n').forEach(line => {
-      const row = [];
-      let cur = '', inQ = false;
-      for (let i = 0; i < line.length; i++) {
-        if (line[i] === '"') inQ = !inQ;
-        else if (line[i] === ',' && !inQ) { row.push(cur.trim()); cur = ''; }
-        else cur += line[i];
-      }
-      row.push(cur.trim());
-      rows.push(row);
-    });
-    return rows;
-  }
-
-  function parseSongArtist(text) {
-    if (!text) return { song: '', artist: '' };
-    
-    let parts;
-    if (text.includes(' - ')) {
-      parts = text.split(' - ');
-    } else if (text.includes(' by ')) {
-      parts = text.split(' by ');
-    } else if (text.includes(' | ')) {
-      parts = text.split(' | ');
-    } else if (text.includes(' / ')) {
-      parts = text.split(' / ');
-    } else {
-      return { song: text.trim(), artist: '' };
-    }
-    
-    return {
-      song: parts[0].trim(),
-      artist: parts[1] ? parts[1].trim() : ''
-    };
-  }
-
-  function createMusicLinks(song, artist) {
-    const query = encodeURIComponent(`${song} ${artist}`.trim());
-    
-    return {
-      spotify: `https://open.spotify.com/search/${query}`,
-      youtube: `https://music.youtube.com/search?q=${query}`,
-      apple: `https://music.apple.com/us/search?term=${query}`,
-      soundcloud: `https://soundcloud.com/search?q=${query}`
-    };
-  }
-
-  async function loadSongs() {
-  if (!csvUrl) {
-    openConfig();
-    return;
-  }
-
-  const loading = document.getElementById('loading');
-  const songList = document.getElementById('song-list');
-  const noSongs = document.getElementById('no-songs');
+    let allSongs = [];
+    let csvUrl = localStorage.getItem('playlistCsvUrl') || '';
+    let autoRefreshInterval = null;
   
-  loading.style.display = 'block';
-  songList.style.display = 'none';
-  noSongs.style.display = 'none';
-
-  try {
-    // Add cache-busting parameter to force fresh data
-    const cacheBuster = `?cacheBust=${Date.now()}`;
-    const urlWithCacheBuster = csvUrl + (csvUrl.includes('?') ? '&' : '?') + `cacheBust=${Date.now()}`;
-    
-    const res = await fetch(urlWithCacheBuster, {
-      cache: 'no-store'  // Also tell the browser not to use cache
-    });
-    
-    if (!res.ok) throw new Error('Failed to fetch CSV');
-    
-    const text = await res.text();
-    const rows = parseCsv(text);
-
-    allSongs = [];
-    
-    for (let i = 1; i < rows.length; i++) {
-      const songData = rows[i][4];
-      if (songData && songData.trim()) {
-        const parsed = parseSongArtist(songData);
-        if (parsed.song) {
-          allSongs.push({
-            song: parsed.song,
-            artist: parsed.artist,
-            original: songData
-          });
+    function parseCsv(text) {
+      const rows = [];
+      text.split('\n').forEach(line => {
+        const row = [];
+        let cur = '', inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          if (line[i] === '"') inQ = !inQ;
+          else if (line[i] === ',' && !inQ) { row.push(cur.trim()); cur = ''; }
+          else cur += line[i];
         }
+        row.push(cur.trim());
+        rows.push(row);
+      });
+      return rows;
+    }
+  
+    function parseSongArtist(text) {
+      if (!text) return { song: '', artist: '' };
+      
+      let parts;
+      if (text.includes(' - ')) {
+        parts = text.split(' - ');
+      } else if (text.includes(' by ')) {
+        parts = text.split(' by ');
+      } else if (text.includes(' | ')) {
+        parts = text.split(' | ');
+      } else if (text.includes(' / ')) {
+        parts = text.split(' / ');
+      } else {
+        return { song: text.trim(), artist: '' };
+      }
+      
+      return {
+        song: parts[0].trim(),
+        artist: parts[1] ? parts[1].trim() : ''
+      };
+    }
+  
+    function createMusicLinks(song, artist) {
+      const query = encodeURIComponent(`${song} ${artist}`.trim());
+      
+      return {
+        spotify: `https://open.spotify.com/search/${query}`,
+        youtube: `https://music.youtube.com/search?q=${query}`,
+        apple: `https://music.apple.com/us/search?term=${query}`,
+        soundcloud: `https://soundcloud.com/search?q=${query}`
+      };
+    }
+  
+    async function loadSongs() {
+      if (!csvUrl) {
+        openConfig();
+        return;
+      }
+  
+      const loading = document.getElementById('loading');
+      const songList = document.getElementById('song-list');
+      const noSongs = document.getElementById('no-songs');
+      
+      loading.style.display = 'block';
+      songList.style.display = 'none';
+      noSongs.style.display = 'none';
+  
+      try {
+        // Add cache-busting parameter to force fresh data
+        const urlWithCacheBuster = csvUrl + (csvUrl.includes('?') ? '&' : '?') + `cacheBust=${Date.now()}`;
+        
+        const res = await fetch(urlWithCacheBuster, {
+          cache: 'no-store'
+        });
+        
+        if (!res.ok) throw new Error('Failed to fetch CSV');
+        
+        const text = await res.text();
+        const rows = parseCsv(text);
+  
+        allSongs = [];
+        
+        for (let i = 1; i < rows.length; i++) {
+          const songData = rows[i][4];
+          if (songData && songData.trim()) {
+            const parsed = parseSongArtist(songData);
+            if (parsed.song) {
+              allSongs.push({
+                song: parsed.song,
+                artist: parsed.artist,
+                original: songData
+              });
+            }
+          }
+        }
+  
+        displaySongs(allSongs);
+        
+      } catch (err) {
+        console.error('Error loading songs:', err);
+        loading.innerHTML = '<span style="color: #e53e3e;">Failed to load songs. Please check your CSV URL.</span>';
       }
     }
-
-    displaySongs(allSongs);
-    
-  } catch (err) {
-    console.error('Error loading songs:', err);
-    loading.innerHTML = '<span style="color: #e53e3e;">Failed to load songs. Please check your CSV URL.</span>';
-  }
-}
-
-  function displaySongs(songs) {
-    const loading = document.getElementById('loading');
-    const songList = document.getElementById('song-list');
-    const noSongs = document.getElementById('no-songs');
-    const songCount = document.getElementById('song-count');
-
-    loading.style.display = 'none';
-
-    if (songs.length === 0) {
-      songList.style.display = 'none';
-      noSongs.style.display = 'block';
-      songCount.textContent = '0 songs';
-      return;
-    }
-
-    songList.style.display = 'grid';
-    noSongs.style.display = 'none';
-    songCount.textContent = `${songs.length} song${songs.length !== 1 ? 's' : ''}`;
-
-    songList.innerHTML = songs.map(item => {
-      const links = createMusicLinks(item.song, item.artist);
+  
+    function startAutoRefresh(intervalSeconds = 30) {
+      if (autoRefreshInterval) {
+        clearInterval(autoRefreshInterval);
+      }
       
-      return `
-        <div class="song-item">
-          <div class="song-info">
-            <div class="song-title">${item.song}</div>
-            ${item.artist ? `<div class="song-artist">${item.artist}</div>` : ''}
-          </div>
-          <div class="music-links">
-            <a href="${links.spotify}" target="_blank" class="music-link spotify">
-              🎵 Spotify
-            </a>
-            <a href="${links.youtube}" target="_blank" class="music-link youtube">
-              ▶️ YouTube
-            </a>
-            <a href="${links.apple}" target="_blank" class="music-link apple">
-              🍎 Apple
-            </a>
-            <a href="${links.soundcloud}" target="_blank" class="music-link soundcloud">
-              ☁️ SoundCloud
-            </a>
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-
-  document.getElementById('search-input').addEventListener('input', function(e) {
-    const query = e.target.value.toLowerCase();
-    
-    if (!query) {
-      displaySongs(allSongs);
-      return;
+      autoRefreshInterval = setInterval(() => {
+        loadSongs();
+      }, intervalSeconds * 1000);
     }
-
-    const filtered = allSongs.filter(item => 
-      item.song.toLowerCase().includes(query) || 
-      item.artist.toLowerCase().includes(query)
-    );
-    
-    displaySongs(filtered);
-  });
-
-  function openConfig() {
-    document.getElementById('csv-url').value = csvUrl;
-    document.getElementById('config-modal').classList.add('active');
-  }
-
-  function closeConfig() {
-    document.getElementById('config-modal').classList.remove('active');
-  }
-
-  function saveConfig() {
-    csvUrl = document.getElementById('csv-url').value.trim();
-    localStorage.setItem('playlistCsvUrl', csvUrl);
-    closeConfig();
-    loadSongs();
-  }
-
-  document.getElementById('config-modal').addEventListener('click', function(e) {
-    if (e.target === this) closeConfig();
-  });
-
-  if (csvUrl) {
-    loadSongs();
-  } else {
-    document.getElementById('loading').innerHTML = '<span style="color: #718096;">Click the ⚙️ button to configure your playlist</span>';
-  }
-</script>
+  
+    function stopAutoRefresh() {
+      if (autoRefreshInterval) {
+        clearInterval(autoRefreshInterval);
+        autoRefreshInterval = null;
+      }
+    }
+  
+    function displaySongs(songs) {
+      const loading = document.getElementById('loading');
+      const songList = document.getElementById('song-list');
+      const noSongs = document.getElementById('no-songs');
+      const songCount = document.getElementById('song-count');
+  
+      loading.style.display = 'none';
+  
+      if (songs.length === 0) {
+        songList.style.display = 'none';
+        noSongs.style.display = 'block';
+        songCount.textContent = '0 songs';
+        return;
+      }
+  
+      songList.style.display = 'grid';
+      noSongs.style.display = 'none';
+      songCount.textContent = `${songs.length} song${songs.length !== 1 ? 's' : ''}`;
+  
+      songList.innerHTML = songs.map(item => {
+        const links = createMusicLinks(item.song, item.artist);
+        
+        return `
+          <div class="song-item">
+            <div class="song-info">
+              <div class="song-title">${item.song}</div>
+              ${item.artist ? `<div class="song-artist">${item.artist}</div>` : ''}
+            </div>
+            <div class="music-links">
+              <a href="${links.spotify}" target="_blank" class="music-link spotify">
+                🎵 Spotify
+              </a>
+              <a href="${links.youtube}" target="_blank" class="music-link youtube">
+                ▶️ YouTube
+              </a>
+              <a href="${links.apple}" target="_blank" class="music-link apple">
+                🍎 Apple
+              </a>
+              <a href="${links.soundcloud}" target="_blank" class="music-link soundcloud">
+                ☁️ SoundCloud
+              </a>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  
+    document.getElementById('search-input').addEventListener('input', function(e) {
+      const query = e.target.value.toLowerCase();
+      
+      if (!query) {
+        displaySongs(allSongs);
+        return;
+      }
+  
+      const filtered = allSongs.filter(item => 
+        item.song.toLowerCase().includes(query) || 
+        item.artist.toLowerCase().includes(query)
+      );
+      
+      displaySongs(filtered);
+    });
+  
+    function openConfig() {
+      document.getElementById('csv-url').value = csvUrl;
+      document.getElementById('config-modal').classList.add('active');
+    }
+  
+    function closeConfig() {
+      document.getElementById('config-modal').classList.remove('active');
+    }
+  
+    function saveConfig() {
+      csvUrl = document.getElementById('csv-url').value.trim();
+      localStorage.setItem('playlistCsvUrl', csvUrl);
+      closeConfig();
+      loadSongs();
+      startAutoRefresh(10);
+    }
+  
+    document.getElementById('config-modal').addEventListener('click', function(e) {
+      if (e.target === this) closeConfig();
+    });
+  
+    if (csvUrl) {
+      loadSongs();
+      startAutoRefresh(30);
+    } else {
+      document.getElementById('loading').innerHTML = '<span style="color: #718096;">Click the ⚙️ button to configure your playlist</span>';
+    }
+  </script>
 
 </body>
 </html>
