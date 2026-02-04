@@ -3,135 +3,136 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Destress Playlist </title>
+<title>Destress Playlist</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
   body {
-    background: #000;
+    background: #fafafa;
     min-height: 100vh;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    padding: 40px 20px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    padding: 60px 24px;
+    color: #1a1a1a;
   }
 
   .container {
-    max-width: 900px;
+    max-width: 800px;
     margin: 0 auto;
   }
 
   header {
-    text-align: center;
-    margin-bottom: 40px;
-    color: white;
+    margin-bottom: 48px;
   }
 
   h1 {
-    font-size: 48px;
-    margin-bottom: 10px;
-    text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+    font-size: 32px;
+    font-weight: 300;
+    letter-spacing: -0.5px;
+    margin-bottom: 8px;
+    color: #1a1a1a;
   }
 
   .subtitle {
-    font-size: 18px;
-    opacity: 0.9;
-    margin-bottom: 20px;
+    font-size: 15px;
+    color: #666;
+    font-weight: 400;
   }
 
-  .playlist-container {
-    background: white;
-    border-radius: 20px;
-    padding: 30px;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-  }
-
-  .playlist-header {
+  .controls {
     display: flex;
-    justify-content: space-between;
+    gap: 12px;
     align-items: center;
-    margin-bottom: 20px;
-    padding-bottom: 15px;
-    border-bottom: 2px solid #f0f0f0;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
   }
 
   .song-count {
-    color: #667eea;
-    font-size: 18px;
-    font-weight: bold;
+    color: #666;
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: 0.3px;
   }
 
   .refresh-btn {
-    padding: 8px 20px;
-    background: #667eea;
+    padding: 8px 16px;
+    background: #1a1a1a;
     color: white;
     border: none;
-    border-radius: 20px;
+    border-radius: 6px;
     cursor: pointer;
-    font-weight: bold;
-    transition: background 0.3s;
+    font-size: 13px;
+    font-weight: 500;
+    transition: background 0.2s;
+    letter-spacing: 0.3px;
   }
 
   .refresh-btn:hover {
-    background: #764ba2;
+    background: #333;
   }
 
   .search-bar {
-    margin-bottom: 20px;
+    margin-bottom: 32px;
   }
 
   .search-bar input {
     width: 100%;
-    padding: 12px 20px;
-    border: 2px solid #e0e0e0;
-    border-radius: 25px;
-    font-size: 16px;
-    transition: border 0.3s;
+    padding: 14px 20px;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    font-size: 15px;
+    transition: all 0.2s;
+    background: white;
   }
 
   .search-bar input:focus {
     outline: none;
-    border-color: #667eea;
+    border-color: #1a1a1a;
+    box-shadow: 0 0 0 3px rgba(0,0,0,0.05);
   }
 
   #loading {
     text-align: center;
-    color: #667eea;
-    padding: 40px;
-    font-size: 18px;
+    color: #999;
+    padding: 80px 20px;
+    font-size: 15px;
+    font-weight: 400;
   }
 
   .song-list {
     display: grid;
-    gap: 15px;
+    gap: 1px;
+    background: #e8e8e8;
+    border: 1px solid #e8e8e8;
+    border-radius: 12px;
+    overflow: hidden;
   }
 
   .song-item {
-    background: #f8f9fa;
-    padding: 20px;
-    border-radius: 12px;
-    transition: all 0.3s;
-    border: 2px solid transparent;
+    background: white;
+    padding: 24px;
+    transition: background 0.2s;
   }
 
   .song-item:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-    border-color: #667eea;
+    background: #f9f9f9;
   }
 
   .song-info {
-    margin-bottom: 12px;
+    margin-bottom: 16px;
   }
 
   .song-title {
-    font-size: 18px;
-    font-weight: bold;
-    color: #2d3748;
+    font-size: 16px;
+    font-weight: 500;
+    color: #1a1a1a;
     margin-bottom: 4px;
+    letter-spacing: -0.2px;
   }
 
   .song-artist {
     font-size: 14px;
-    color: #718096;
+    color: #666;
+    font-weight: 400;
   }
 
   .music-links {
@@ -142,84 +143,105 @@
 
   .music-link {
     padding: 6px 14px;
-    border-radius: 15px;
+    border-radius: 6px;
     text-decoration: none;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 12px;
+    font-weight: 500;
     transition: all 0.2s;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
+    letter-spacing: 0.2px;
+    border: 1px solid;
   }
 
   .spotify {
+    background: white;
+    color: #1DB954;
+    border-color: #1DB954;
+  }
+
+  .spotify:hover {
     background: #1DB954;
     color: white;
   }
 
-  .spotify:hover {
-    background: #1ed760;
+  .youtube {
+    background: white;
+    color: #FF0000;
+    border-color: #FF0000;
   }
 
-  .youtube {
+  .youtube:hover {
     background: #FF0000;
     color: white;
   }
 
-  .youtube:hover {
-    background: #ff3333;
+  .apple {
+    background: white;
+    color: #FA243C;
+    border-color: #FA243C;
   }
 
-  .apple {
+  .apple:hover {
     background: #FA243C;
     color: white;
   }
 
-  .apple:hover {
-    background: #ff4757;
+  .soundcloud {
+    background: white;
+    color: #ff8800;
+    border-color: #ff8800;
   }
 
-  .soundcloud {
+  .soundcloud:hover {
     background: #ff8800;
     color: white;
   }
 
-  .soundcloud:hover {
-    background: #ff9933;
-  }
-
   .no-songs {
     text-align: center;
-    padding: 60px 20px;
-    color: #718096;
+    padding: 80px 20px;
+    color: #999;
   }
 
   .no-songs-icon {
-    font-size: 64px;
-    margin-bottom: 20px;
+    font-size: 48px;
+    margin-bottom: 16px;
+    opacity: 0.5;
+  }
+
+  .no-songs h3 {
+    font-size: 18px;
+    font-weight: 500;
+    margin-bottom: 8px;
+    color: #333;
+  }
+
+  .no-songs p {
+    font-size: 14px;
+    color: #999;
   }
 
   .config-btn {
     position: fixed;
-    bottom: 30px;
-    right: 30px;
-    width: 60px;
-    height: 60px;
-    background: white;
+    bottom: 32px;
+    right: 32px;
+    width: 56px;
+    height: 56px;
+    background: #1a1a1a;
+    color: white;
     border-radius: 50%;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    font-size: 24px;
-    transition: all 0.3s;
+    font-size: 20px;
+    transition: all 0.2s;
     border: none;
   }
 
   .config-btn:hover {
-    transform: scale(1.1);
-    box-shadow: 0 6px 16px rgba(0,0,0,0.3);
+    transform: scale(1.05);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.15);
   }
 
   .modal {
@@ -229,10 +251,11 @@
     left: 0;
     width: 100%;
     height: 100%;
-    background: rgba(0,0,0,0.7);
+    background: rgba(0,0,0,0.4);
     z-index: 1000;
     align-items: center;
     justify-content: center;
+    backdrop-filter: blur(4px);
   }
 
   .modal.active {
@@ -242,68 +265,92 @@
   .modal-content {
     background: white;
     padding: 40px;
-    border-radius: 20px;
-    max-width: 500px;
+    border-radius: 16px;
+    max-width: 480px;
     width: 90%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
   }
 
   .modal-content h2 {
-    margin-bottom: 20px;
-    color: #2d3748;
+    margin-bottom: 24px;
+    color: #1a1a1a;
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: -0.3px;
   }
 
   .modal-content label {
     display: block;
     margin-bottom: 8px;
-    color: #4a5568;
-    font-weight: 600;
+    color: #666;
+    font-weight: 500;
+    font-size: 13px;
+    letter-spacing: 0.2px;
+    text-transform: uppercase;
   }
 
   .modal-content input {
     width: 100%;
-    padding: 12px;
-    border: 2px solid #e0e0e0;
+    padding: 14px 16px;
+    border: 1px solid #e0e0e0;
     border-radius: 8px;
-    margin-bottom: 20px;
+    margin-bottom: 24px;
     font-size: 14px;
   }
 
   .modal-content input:focus {
     outline: none;
-    border-color: #667eea;
+    border-color: #1a1a1a;
+    box-shadow: 0 0 0 3px rgba(0,0,0,0.05);
   }
 
   .modal-buttons {
     display: flex;
-    gap: 10px;
+    gap: 12px;
     justify-content: flex-end;
   }
 
   .modal-buttons button {
-    padding: 10px 24px;
+    padding: 12px 24px;
     border: none;
     border-radius: 8px;
-    font-weight: 600;
+    font-weight: 500;
     cursor: pointer;
-    transition: all 0.3s;
+    transition: all 0.2s;
+    font-size: 14px;
+    letter-spacing: 0.2px;
   }
 
   .cancel-btn {
-    background: #e0e0e0;
-    color: #4a5568;
+    background: #f5f5f5;
+    color: #666;
   }
 
   .cancel-btn:hover {
-    background: #cbd5e0;
+    background: #e8e8e8;
   }
 
   .save-btn {
-    background: #667eea;
+    background: #1a1a1a;
     color: white;
   }
 
   .save-btn:hover {
-    background: #764ba2;
+    background: #333;
+  }
+
+  @media (max-width: 640px) {
+    body {
+      padding: 40px 16px;
+    }
+
+    h1 {
+      font-size: 28px;
+    }
+
+    .song-item {
+      padding: 20px;
+    }
   }
 </style>
 </head>
@@ -311,38 +358,36 @@
 
 <div class="container">
   <header>
-    <h1>🎵 Destress Playlist</h1>
-
+    <h1>Destress Playlist</h1>
+    <div class="subtitle">Curated songs for relaxation</div>
   </header>
 
-  <div class="playlist-container">
-    <div class="playlist-header">
-      <div class="song-count" id="song-count">0 songs</div>
-      <button class="refresh-btn" onclick="loadSongs()">↻ Refresh</button>
-    </div>
+  <div class="controls">
+    <div class="song-count" id="song-count">0 songs</div>
+    <button class="refresh-btn" onclick="loadSongs()">Refresh</button>
+  </div>
 
-    <div class="search-bar">
-      <input type="text" id="search-input" placeholder="🔍 Search songs or artists...">
-    </div>
+  <div class="search-bar">
+    <input type="text" id="search-input" placeholder="Search songs or artists...">
+  </div>
 
-    <div id="loading">Loading songs...</div>
+  <div id="loading">Loading songs...</div>
 
-    <div class="song-list" id="song-list" style="display: none;"></div>
+  <div class="song-list" id="song-list" style="display: none;"></div>
 
-    <div class="no-songs" id="no-songs" style="display: none;">
-      <div class="no-songs-icon">🎼</div>
-      <h3>No songs yet!</h3>
-      <p>Be the first to add a destress song to the playlist.</p>
-    </div>
+  <div class="no-songs" id="no-songs" style="display: none;">
+    <div class="no-songs-icon">♪</div>
+    <h3>No songs yet</h3>
+    <p>Be the first to add a destress song to the playlist.</p>
   </div>
 </div>
 
-
+<button class="config-btn" onclick="openConfig()">⚙</button>
 
 <div class="modal" id="config-modal">
   <div class="modal-content">
     <h2>Playlist Settings</h2>
-    <label>Google Sheet CSV URL:</label>
+    <label>Google Sheet CSV URL</label>
     <input type="text" id="csv-url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv">
     <div class="modal-buttons">
       <button class="cancel-btn" onclick="closeConfig()">Cancel</button>
@@ -420,7 +465,6 @@
       noSongs.style.display = 'none';
   
       try {
-        // Add cache-busting parameter to force fresh data
         const urlWithCacheBuster = csvUrl + (csvUrl.includes('?') ? '&' : '?') + `cacheBust=${Date.now()}`;
         
         const res = await fetch(urlWithCacheBuster, {
@@ -503,16 +547,16 @@
             </div>
             <div class="music-links">
               <a href="${links.spotify}" target="_blank" class="music-link spotify">
-                🎵 Spotify
+                Spotify
               </a>
               <a href="${links.youtube}" target="_blank" class="music-link youtube">
-                ▶️ YouTube
+                YouTube
               </a>
               <a href="${links.apple}" target="_blank" class="music-link apple">
-                🍎 Apple
+                Apple Music
               </a>
               <a href="${links.soundcloud}" target="_blank" class="music-link soundcloud">
-                ☁️ SoundCloud
+                SoundCloud
               </a>
             </div>
           </div>
@@ -561,7 +605,7 @@
       loadSongs();
       startAutoRefresh(30);
     } else {
-      document.getElementById('loading').innerHTML = '<span style="color: #718096;">Click the ⚙️ button to configure your playlist</span>';
+      document.getElementById('loading').innerHTML = '<span style="color: #999;">Click the ⚙ button to configure your playlist</span>';
     }
   </script>
 
