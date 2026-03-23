@@ -89,121 +89,13 @@
 
   body:hover #status { opacity: 1; }
 
-  /* Config */
-  #config-screen {
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.95);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 100;
-  }
-
-  #config-box {
-    background: #1a1a2e;
-    border: 1px solid #333;
-    border-radius: 12px;
-    padding: 40px;
-    max-width: 550px;
-    width: 90%;
-  }
-
-  #config-box h1 { color: #fff; margin-bottom: 8px; font-size: 24px; }
-  #config-box p { color: #aaa; font-size: 14px; margin-bottom: 16px; line-height: 1.5; }
-
-  #config-box label {
-    color: #ccc;
-    font-size: 14px;
-    display: block;
-    margin-bottom: 6px;
-    margin-top: 16px;
-  }
-
-  #config-box input[type="text"] {
-    width: 100%;
-    padding: 10px 14px;
-    background: #16162a;
-    border: 1px solid #444;
-    border-radius: 6px;
-    color: #fff;
-    font-size: 13px;
-    font-family: monospace;
-    word-break: break-all;
-  }
-
-  #config-box input[type="text"]:focus { outline: none; border-color: #64b4ff; }
-  .hint { color: #666; font-size: 12px; margin-top: 4px; }
-
-  .input-row { display: flex; gap: 12px; align-items: flex-end; }
-  .input-row .input-group { flex: 1; }
-  .input-row .input-group.small { flex: 0 0 80px; }
-
-  #start-btn {
-    margin-top: 28px;
-    width: 100%;
-    padding: 12px;
-    background: #64b4ff;
-    color: #000;
-    border: none;
-    border-radius: 6px;
-    font-size: 16px;
-    font-weight: bold;
-    cursor: pointer;
-  }
-
-  #start-btn:hover { background: #4da3ee; }
-  #error-msg { color: #ff6b6b; font-size: 13px; margin-top: 12px; display: none; }
-
   #loading-text {
     color: rgba(255,255,255,0.5);
     font-size: 18px;
   }
-
-  /* Hidden iframes for JSONP loading */
-  .hidden-frame {
-    position: absolute;
-    width: 0;
-    height: 0;
-    border: none;
-    opacity: 0;
-    pointer-events: none;
-  }
 </style>
 </head>
 <body>
-
-<!-- Config -->
-<div id="config-screen">
-  <div id="config-box">
-    <h1>Live Slideshow</h1>
-
-    <label>Published Google Sheet CSV URL</label>
-    <input type="text" id="csv-url-input" placeholder="https://docs.google.com/spreadsheets/d/e/...pub?output=csv">
-
-    <label>Apps Script Web App URL</label>
-    <input type="text" id="proxy-url-input" placeholder="https://script.google.com/macros/s/.../exec">
-
-    <div class="input-row" style="margin-top:16px;">
-      <div class="input-group">
-        <label style="margin-top:0;">Image Column</label>
-        <input type="text" id="img-col-input" value="4">
-        <div class="hint">Which column has the Drive URLs?</div>
-      </div>
-      <div class="input-group small">
-        <label style="margin-top:0;">Slide (sec)</label>
-        <input type="text" id="duration-input" value="5">
-      </div>
-      <div class="input-group small">
-        <label style="margin-top:0;">Refresh (sec)</label>
-        <input type="text" id="refresh-input" value="30">
-      </div>
-    </div>
-
-    <div id="error-msg"></div>
-    <button id="start-btn">Start Slideshow</button>
-  </div>
-</div>
 
 <!-- Slideshow -->
 <div id="slideshow">
@@ -233,6 +125,12 @@
 </div>
 
 <script>
+  // ===== CONFIGURATION - PASTE YOUR CSV URL HERE =====
+  const csvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?output=csv';
+  // const csvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQYsUaTSogIPWWxMMdiAAT1DUfX2cL88YowhQlJv_iC3INFqypSlyExfmYnrm369cXOWcVr22QA67DV/pub?output=csv'; // TESTING ONE
+  const imageColumn = 1; // 0-indexed
+  // ===================================================
+
   let fileIds = [];
   let blobCache = {};
   let currentIndex = 0;
@@ -241,17 +139,12 @@
   let refreshInterval = 30000;
   let slideTimer = null;
   let refreshTimer = null;
-  let csvUrl = '';
-  let proxyUrl = '';
-  let imageColumn = 3;
 
-  const configScreen = document.getElementById('config-screen');
   const imgEl = document.getElementById('current-image');
   const loadingText = document.getElementById('loading-text');
   const slideCounter = document.getElementById('slide-counter');
   const refreshStatus = document.getElementById('refresh-status');
   const playPauseBtn = document.getElementById('play-pause-btn');
-  const errorMsg = document.getElementById('error-msg');
 
   // --- CSV parser ---
   function parseCsv(text) {
@@ -278,13 +171,14 @@
     return m ? m[1] : null;
   }
 
-  // --- Fetch image via local PHP proxy ---
-  async function fetchImageViaJsonp(fileId) {
+  // --- Fetch image via PHP proxy ---
+  async function fetchImageViaProxy(fileId) {
     if (blobCache[fileId]) return Promise.resolve(blobCache[fileId]);
 
     return new Promise(async (resolve) => {
       try {
-        const url = `http://localhost/Presentation-CIL/proxy.php?id=${fileId}`;
+        // Use relative path - works both locally and when deployed
+        const url = `/Presentation-CIL/proxy.php?id=${fileId}`;
         const res = await fetch(url);
         if (!res.ok) {
           console.error(`Proxy returned ${res.status} for ${fileId}`);
@@ -324,7 +218,7 @@
       refreshStatus.textContent = `refreshed: ${new Date().toLocaleTimeString()} (${fileIds.length} images)`;
 
       // Preload uncached images in background
-      ids.forEach(id => { if (!blobCache[id]) fetchImageViaJsonp(id); });
+      ids.forEach(id => { if (!blobCache[id]) fetchImageViaProxy(id); });
 
       return ids.length > 0;
     } catch (err) {
@@ -339,7 +233,7 @@
     if (fileIds.length === 0) return;
     slideCounter.textContent = `${currentIndex + 1} / ${fileIds.length}`;
 
-    const url = await fetchImageViaJsonp(fileIds[currentIndex]);
+    const url = await fetchImageViaProxy(fileIds[currentIndex]);
     if (url) {
       imgEl.style.opacity = 0;
       setTimeout(() => {
@@ -357,37 +251,17 @@
     }
   }
 
-  // --- Start ---
-  document.getElementById('start-btn').addEventListener('click', async () => {
-    csvUrl = document.getElementById('csv-url-input').value.trim();
-    proxyUrl = document.getElementById('proxy-url-input').value.trim();
-    imageColumn = parseInt(document.getElementById('img-col-input').value, 10) - 1;
-    slideDuration = (parseInt(document.getElementById('duration-input').value, 10) || 5) * 1000;
-    refreshInterval = (parseInt(document.getElementById('refresh-input').value, 10) || 30) * 1000;
-
-    document.getElementById('duration-live').value = slideDuration / 1000;
-    document.getElementById('refresh-live').value = refreshInterval / 1000;
-
-    if (!csvUrl || !proxyUrl) {
-      errorMsg.textContent = 'Please paste both URLs.';
-      errorMsg.style.display = 'block';
-      return;
-    }
-
-    errorMsg.style.display = 'none';
-
+  // --- Auto-start on page load ---
+  async function init() {
     const success = await fetchFileIds();
-    if (!success) {
-      errorMsg.textContent = 'Could not fetch CSV. Check the URL.';
-      errorMsg.style.display = 'block';
-      return;
+    if (success) {
+      showCurrentImage();
+      startSlideTimer();
+      startRefreshLoop();
+    } else {
+      loadingText.textContent = 'No images found. Check your CSV URL.';
     }
-
-    configScreen.style.display = 'none';
-    showCurrentImage();
-    if (isPlaying) startSlideTimer();
-    startRefreshLoop();
-  });
+  }
 
   // --- Timers ---
   function startSlideTimer() {
@@ -434,6 +308,9 @@
     refreshInterval = (parseInt(this.value, 10) || 30) * 1000;
     startRefreshLoop();
   });
+
+  // Start the slideshow when page loads
+  window.addEventListener('load', init);
 </script>
 </body>
 </html>
