@@ -93,6 +93,27 @@
     color: rgba(255,255,255,0.5);
     font-size: 18px;
   }
+
+  /* Location text overlay */
+  #location-text {
+    position: fixed;
+    bottom: 100px;
+    right: 60px;
+    background: none;
+    color: #fff;
+    padding: 15px 20px;
+    border-radius: 8px;
+    font-size: 30px;
+    text-align: center;
+    max-width: 300px;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+    z-index: 5;
+  }
+
+  #location-text.show {
+    opacity: 1;
+  }
 </style>
 </head>
 <body>
@@ -101,6 +122,7 @@
 <div id="slideshow">
   <span id="loading-text">Loading...</span>
   <img id="current-image" src="" alt="" style="display:none;">
+  <div id="location-text"></div>
 </div>
 
 <!-- Status -->
@@ -126,9 +148,9 @@
 
 <script>
   // ===== CONFIGURATION - PASTE YOUR CSV URL HERE =====
-  const csvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?output=csv';
-  // const csvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQYsUaTSogIPWWxMMdiAAT1DUfX2cL88YowhQlJv_iC3INFqypSlyExfmYnrm369cXOWcVr22QA67DV/pub?output=csv'; // TESTING ONE
-  const imageColumn = 1; // 0-indexed
+  const csvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQYsUaTSogIPWWxMMdiAAT1DUfX2cL88YowhQlJv_iC3INFqypSlyExfmYnrm369cXOWcVr22QA67DV/pub?output=csv';
+  const imageColumn = 3; // 0-indexed
+  const locationColumn = 5
   // ===================================================
 
   let fileIds = [];
@@ -142,6 +164,7 @@
 
   const imgEl = document.getElementById('current-image');
   const loadingText = document.getElementById('loading-text');
+  const locationText = document.getElementById('location-text');
   const slideCounter = document.getElementById('slide-counter');
   const refreshStatus = document.getElementById('refresh-status');
   const playPauseBtn = document.getElementById('play-pause-btn');
@@ -196,7 +219,7 @@
     });
   }
 
-  // --- Fetch CSV, extract file IDs ---
+  // --- Fetch CSV, extract file IDs and locations ---
   async function fetchFileIds() {
     try {
       refreshStatus.textContent = 'refreshing...';
@@ -206,15 +229,22 @@
       const rows = parseCsv(text);
 
       const ids = [];
+      const locs = [];
       for (let i = 1; i < rows.length; i++) {
-        const val = rows[i][imageColumn];
-        if (val && val.startsWith('http')) {
-          const id = extractFileId(val);
-          if (id) ids.push(id);
+        const imageUrl = rows[i][imageColumn];
+        const location = rows[i][locationColumn] || 'Location not provided';
+        
+        if (imageUrl && imageUrl.startsWith('http')) {
+          const id = extractFileId(imageUrl);
+          if (id) {
+            ids.push(id);
+            locs.push(location);
+          }
         }
       }
 
       fileIds = ids;
+      locations = locs;
       refreshStatus.textContent = `refreshed: ${new Date().toLocaleTimeString()} (${fileIds.length} images)`;
 
       // Preload uncached images in background
@@ -228,19 +258,27 @@
     }
   }
 
-  // --- Show current image ---
+  // --- Show current image and location ---
   async function showCurrentImage() {
     if (fileIds.length === 0) return;
     slideCounter.textContent = `${currentIndex + 1} / ${fileIds.length}`;
 
     const url = await fetchImageViaProxy(fileIds[currentIndex]);
+    const location = locations[currentIndex];
+    
     if (url) {
       imgEl.style.opacity = 0;
+      locationText.classList.remove('show');
+      
       setTimeout(() => {
         imgEl.src = url;
         imgEl.style.display = 'block';
         loadingText.style.display = 'none';
         imgEl.style.opacity = 1;
+        
+        // Show location text
+        locationText.textContent = location;
+        locationText.classList.add('show');
       }, 250);
     } else {
       // Skip failed, try next
