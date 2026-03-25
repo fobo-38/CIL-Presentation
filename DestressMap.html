@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title> Destress Map</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --sage: #7a9e7e;
+      --sage-light: #b5cdb7;
+      --cream: #f5f0e8;
+      --warm-dark: #2c2c27;
+      --muted: #8a8578;
+      --accent: #c9956a;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--cream);
+      color: var(--warm-dark);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      padding: 18px 30px 14px;
+      background: var(--warm-dark);
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+      z-index: 1000;
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.5rem;
+      color: var(--cream);
+      letter-spacing: 0.01em;
+    }
+
+    header p {
+      font-size: 0.8rem;
+      color: var(--sage-light);
+      font-weight: 300;
+      letter-spacing: 0.05em;
+    }
+
+    .badge {
+      margin-left: auto;
+      background: var(--sage);
+      color: white;
+      font-size: 0.72rem;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+    }
+
+    #map {
+      flex: 1;
+      width: 100%;
+    }
+
+    /* Setup panel */
+    #setup-panel {
+      position: absolute;
+      top: 70px;
+      right: 16px;
+      width: 320px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.13);
+      z-index: 1000;
+      overflow: hidden;
+      border: 1px solid #e8e2d9;
+    }
+
+    .panel-header {
+      background: var(--warm-dark);
+      color: var(--cream);
+      padding: 14px 18px;
+      font-family: 'Playfair Display', serif;
+      font-size: 0.95rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .panel-header button {
+      background: none;
+      border: none;
+      color: var(--sage-light);
+      cursor: pointer;
+      font-size: 1.1rem;
+      line-height: 1;
+    }
+
+    .panel-body {
+      padding: 16px 18px;
+    }
+
+    .field-group {
+      margin-bottom: 14px;
+    }
+
+    .field-group label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+
+    .field-group input {
+      width: 100%;
+      padding: 8px 11px;
+      border: 1.5px solid #e0d9cf;
+      border-radius: 7px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.85rem;
+      color: var(--warm-dark);
+      background: var(--cream);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .field-group input:focus {
+      border-color: var(--sage);
+    }
+
+    .field-group small {
+      display: block;
+      margin-top: 4px;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--sage);
+      color: white;
+      border: none;
+      padding: 10px;
+      border-radius: 8px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 500;
+      font-size: 0.875rem;
+      cursor: pointer;
+      transition: background 0.2s;
+      letter-spacing: 0.02em;
+    }
+
+    .btn-primary:hover { background: #69907d; }
+
+    .btn-secondary {
+      width: 100%;
+      background: none;
+      color: var(--muted);
+      border: 1.5px solid #e0d9cf;
+      padding: 8px;
+      border-radius: 8px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.8rem;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: all 0.2s;
+    }
+
+    .btn-secondary:hover { border-color: var(--sage); color: var(--sage); }
+
+    /* Hover tooltip */
+    .spot-tooltip {
+      background: white !important;
+      border: none !important;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.18) !important;
+      border-radius: 12px !important;
+      padding: 0 !important;
+      width: 220px;
+      overflow: hidden;
+    }
+
+    .spot-tooltip::before { display: none !important; }
+
+    .tooltip-img {
+      width: 100%;
+      height: 130px;
+      object-fit: cover;
+      display: block;
+      background: #e8e2d9;
+    }
+
+    .tooltip-img-placeholder {
+      width: 100%;
+      height: 130px;
+      background: linear-gradient(135deg, #b5cdb7, #7a9e7e);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.5rem;
+    }
+
+    .tooltip-body {
+      padding: 12px 14px;
+    }
+
+    .tooltip-name {
+      font-family: 'Playfair Display', serif;
+      font-size: 0.95rem;
+      color: var(--warm-dark);
+      margin-bottom: 4px;
+    }
+
+    .tooltip-address {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    /* Custom marker */
+    .calm-marker {
+      width: 32px;
+      height: 32px;
+      background: var(--sage);
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      border: 3px solid white;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+
+    .calm-marker:hover {
+      transform: rotate(-45deg) scale(1.15);
+    }
+
+    .calm-marker-inner {
+      width: 10px;
+      height: 10px;
+      background: white;
+      border-radius: 50%;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    /* Status bar */
+    #status-bar {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--warm-dark);
+      color: var(--cream);
+      padding: 8px 20px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      z-index: 999;
+      display: none;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    }
+
+    #status-bar.visible { display: block; }
+
+    /* Demo toggle */
+    #demo-toggle {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      z-index: 999;
+    }
+
+    #demo-toggle button {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.78rem;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      font-weight: 500;
+    }
+
+    .leaflet-container { font-family: 'DM Sans', sans-serif; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1> Destress Map </h1>
+  <p>Places to destress </p>
+  <span class="badge" id="count-badge">0 spots</span>
+</header>
+
+<div id="map"></div>
+
+
+
+<div id="status-bar"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+  // Initialize map centered on Lexington, KY
+  const map = L.map('map', {
+    center: [38.0406, -84.5037],
+    zoom: 13,
+    zoomControl: true
+  });
+
+  // Soft, muted tile layer
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© OpenStreetMap contributors © CARTO',
+    maxZoom: 19
+  }).addTo(map);
+
+  let markers = [];
+  let markerCount = 0;
+
+  function createIcon() {
+    return L.divIcon({
+      className: '',
+      html: `<div class="calm-marker"><div class="calm-marker-inner"></div></div>`,
+      iconSize: [32, 32],
+      iconAnchor: [10, 32],
+      tooltipAnchor: [16, -20]
+    });
+  }
+
+  function addSpot(name, lat, lng, photoUrl, address) {
+    const marker = L.marker([lat, lng], { icon: createIcon() }).addTo(map);
+
+    const imgHtml = photoUrl
+      ? `<img class="tooltip-img" src="${photoUrl}" alt="${name}" onerror="this.parentNode.innerHTML='<div class=\\'tooltip-img-placeholder\\'>🌿</div>'">`
+      : `<div class="tooltip-img-placeholder">🌿</div>`;
+
+    const tooltipContent = `
+      <div>
+        ${imgHtml}
+        <div class="tooltip-body">
+          <div class="tooltip-name">${name}</div>
+          ${address ? `<div class="tooltip-address">📍 ${address}</div>` : ''}
+        </div>
+      </div>`;
+
+    marker.bindTooltip(tooltipContent, {
+      className: 'spot-tooltip',
+      direction: 'top',
+      offset: [0, -10],
+      sticky: false
+    });
+
+    markers.push(marker);
+    markerCount++;
+    document.getElementById('count-badge').textContent = `${markerCount} spot${markerCount !== 1 ? 's' : ''}`;
+  }
+
+  function clearMarkers() {
+    markers.forEach(m => map.removeLayer(m));
+    markers = [];
+    markerCount = 0;
+    document.getElementById('count-badge').textContent = '0 spots';
+  }
+
+  function showStatus(msg, duration = 3000) {
+    const bar = document.getElementById('status-bar');
+    bar.textContent = msg;
+    bar.classList.add('visible');
+    if (duration) setTimeout(() => bar.classList.remove('visible'), duration);
+  }
+
+
+  // ── Hardcoded CSV from Google Sheet ────────────────────────────
+  const CSV_URL      = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQYsUaTSogIPWWxMMdiAAT1DUfX2cL88YowhQlJv_iC3INFqypSlyExfmYnrm369cXOWcVr22QA67DV/pub?output=csv";
+  const LOCATION_COL = 5; // Column F (A=0 B=1 C=2 D=3 E=4 F=5)
+  const PHOTO_COL    = 3; // Column D
+
+  function driveToDirectUrl(url) {
+    if (!url) return '';
+    // Handle /d/ format
+    const matchD = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+    if (matchD) return `https://drive.google.com/thumbnail?id=${matchD[1]}&sz=w400`;
+    // Handle open?id= format
+    const matchId = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (matchId) return `https://drive.google.com/thumbnail?id=${matchId[1]}&sz=w400`;
+    return url;
+  }
+
+  function parseCSV(text) {
+    const rows = [];
+    const lines = text.split('\n');
+    for (const line of lines) {
+      const cols = [];
+      let cur = '', inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') { inQuotes = !inQuotes; }
+        else if (ch === ',' && !inQuotes) { cols.push(cur.trim()); cur = ''; }
+        else { cur += ch; }
+      }
+      cols.push(cur.trim());
+      rows.push(cols);
+    }
+    return rows;
+  }
+
+  async function geocode(address) {
+    const query = encodeURIComponent(address + ', Lexington, KY');
+    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${query}&limit=1`;
+    try {
+      const res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+      const data = await res.json();
+      if (data.length > 0) return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+    } catch(e) {}
+    return null;
+  }
+
+  async function loadCSV() {
+    showStatus('Loading your spots...', 0);
+    try {
+      const res = await fetch(CSV_URL);
+      const text = await res.text();
+      const rows = parseCSV(text);
+      clearMarkers();
+      let loaded = 0;
+
+      for (let i = 1; i < rows.length; i++) {
+        const row = rows[i];
+        const location = row[LOCATION_COL] || '';
+        const photo    = row[PHOTO_COL]    || '';
+        if (!location) continue;
+
+        showStatus(`Finding spot ${i} of ${rows.length - 1}...`, 0);
+        const coords = await geocode(location);
+        if (coords) {
+          addSpot(location, coords.lat, coords.lng, driveToDirectUrl(photo), location);
+          loaded++;
+        }
+        await new Promise(r => setTimeout(r, 350));
+      }
+
+      if (loaded === 0) {
+        showStatus('No spots found yet - waiting for responses!');
+      } else {
+        showStatus(`${loaded} spot${loaded !== 1 ? 's' : ''} loaded!`);
+      }
+    } catch(e) {
+      showStatus('Could not load data. Check your internet connection.');
+      console.error(e);
+    }
+  }
+
+  loadCSV();
+</script>
+</body>
+</html>
