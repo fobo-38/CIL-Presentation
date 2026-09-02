@@ -48,6 +48,27 @@ if ($srcImage === false) {
     exit;
 }
 
+// ===== DEBUG MODE - add &debug=1 to the URL to see EXIF diagnostic info =====
+if (isset($_GET['debug'])) {
+    header("Content-Type: text/plain");
+    echo "exif_read_data exists: " . (function_exists('exif_read_data') ? 'YES' : 'NO') . "\n";
+    echo "exif extension loaded: " . (extension_loaded('exif') ? 'YES' : 'NO') . "\n";
+    echo "gd extension loaded: " . (extension_loaded('gd') ? 'YES' : 'NO') . "\n";
+
+    if (function_exists('exif_read_data')) {
+        $tmpFile = tempnam(sys_get_temp_dir(), 'img');
+        file_put_contents($tmpFile, $imageData);
+        $exif = @exif_read_data($tmpFile);
+        @unlink($tmpFile);
+        echo "EXIF read result: " . ($exif ? 'SUCCESS' : 'FAILED/NULL') . "\n";
+        if ($exif) {
+            echo "Orientation value: " . (isset($exif['Orientation']) ? $exif['Orientation'] : 'NOT SET') . "\n";
+            echo "Full EXIF keys: " . implode(', ', array_keys($exif)) . "\n";
+        }
+    }
+    exit;
+}
+
 // ===== Fix rotation based on EXIF orientation (phone photos store this separately) =====
 if (function_exists('exif_read_data')) {
     $tmpFile = tempnam(sys_get_temp_dir(), 'img');
