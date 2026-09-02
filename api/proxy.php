@@ -1,5 +1,5 @@
 <?php
-// proxy.php - Fetches image from Google Drive and serves it directly
+// proxy.php - Fetches image from Google Drive, resizes it, and serves it directly
 
 // Suppress error/warning/deprecation output so it never gets mixed into the response body
 error_reporting(0);
@@ -18,17 +18,15 @@ $url = "https://drive.google.com/uc?id=" . urlencode($fileId) . "&export=downloa
 $ch = curl_init();
 curl_setopt($ch, CURLOPT_URL, $url);
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true); // Follow redirects
+curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
 curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
 curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-// Google often blocks requests without a real browser User-Agent
 curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
 
 $imageData = curl_exec($ch);
 $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 $contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
 $curlError = curl_error($ch);
-// curl_close() removed - deprecated as of PHP 8.0/8.5 and has no effect
 
 if ($httpCode !== 200 || !$imageData) {
     http_response_code(500);
@@ -37,13 +35,53 @@ if ($httpCode !== 200 || !$imageData) {
     echo "HTTP Code from Google: " . $httpCode . "\n";
     echo "cURL Error: " . ($curlError ?: 'none') . "\n";
     echo "Content-Type returned: " . $contentType . "\n";
-    echo "First 500 chars of response:\n";
-    echo substr($imageData, 0, 500);
     exit;
 }
 
-// Serve the image directly with proper headers
-header("Content-Type: " . $contentType);
-header("Cache-Control: max-age=3600"); // Cache for 1 hour
-echo $imageData;
+// ===== RESIZE / COMPRESS so the response stays under Vercel's payload limit =====
+$MAX_DIMENSION = 1600; // max width or height in pixels
+$JPEG_QUALITY = 75;    // 0-100, lower = smaller file
+
+$srcImage = @imagecreatefromstring($imageData);
+
+if ($srcImage === false) {
+    // GD couldn't decode it (unsupported format) - just pass through original
+    header("Content-Type: " . $contentType);
+    header("Cache-Control: max-age=3600");
+    echo $imageData;
+    exit;
+}
+
+$origWidth = imagesx($srcImage);
+$origHeight = imagesy($srcImage);
+
+// Calculate new dimensions, keeping aspect ratio
+if ($origWidth > $MAX_DIMENSION || $origHeight > $MAX_DIMENSION) {
+    if ($origWidth >= $origHeight) {
+        $newWidth = $MAX_DIMENSION;
+        $newHeight = intval($origHeight * ($MAX_DIMENSION / $origWidth));
+    } else {
+        $newHeight = $MAX_DIMENSION;
+        $newWidth = intval($origWidth * ($MAX_DIMENSION / $origHeight));
+    }
+} else {
+    $newWidth = $origWidth;
+    $newHeight = $origHeight;
+}
+
+$resized = imagecreatetruecolor($newWidth, $newHeight);
+
+// Preserve transparency for PNGs
+imagealphablending($resized, false);
+imagesavealpha($resized, true);
+
+imagecopyresampled($resized, $srcImage, 0, 0, 0, 0, $newWidth, $newHeight, $origWidth, $origHeight);
+
+// Output as JPEG (smaller than PNG for photos) directly to the response
+header("Content-Type: image/jpeg");
+header("Cache-Control: max-age=3600");
+imagejpeg($resized, null, $JPEG_QUALITY);
+
+imagedestroy($srcImage);
+imagedestroy($resized);
 ?>
