@@ -52,6 +52,31 @@ if ($srcImage === false) {
     exit;
 }
 
+// ===== Fix rotation based on EXIF orientation (phone photos store this separately) =====
+if (function_exists('exif_read_data')) {
+    // exif_read_data needs a file path/stream, so write image data to a temp file
+    $tmpFile = tempnam(sys_get_temp_dir(), 'img');
+    file_put_contents($tmpFile, $imageData);
+
+    $exif = @exif_read_data($tmpFile);
+    @unlink($tmpFile);
+
+    if ($exif && isset($exif['Orientation'])) {
+        switch ($exif['Orientation']) {
+            case 3: // 180 degrees
+                $srcImage = imagerotate($srcImage, 180, 0);
+                break;
+            case 6: // 90 degrees clockwise (rotate left to fix)
+                $srcImage = imagerotate($srcImage, -90, 0);
+                break;
+            case 8: // 90 degrees counter-clockwise (rotate right to fix)
+                $srcImage = imagerotate($srcImage, 90, 0);
+                break;
+            // case 1 = normal, no rotation needed
+        }
+    }
+}
+
 $origWidth = imagesx($srcImage);
 $origHeight = imagesy($srcImage);
 
