@@ -167,11 +167,13 @@
       const csvUrl =
         "https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?output=csv";
       const imageColumn = 1; // 0-indexed
-      const locationColumn = 2;
+      const locationColumn = 2; // 0-indexed
       // ===================================================
 
       let fileIds = [];
+      let locations = [];
       let blobCache = {};
+      let failedIds = new Set(); // track permanently failed file IDs so we stop retrying them
       let currentIndex = 0;
       let isPlaying = true;
       let slideDuration = 5000;
@@ -218,6 +220,7 @@
       // --- Fetch image via PHP proxy ---
       async function fetchImageViaProxy(fileId) {
         if (blobCache[fileId]) return Promise.resolve(blobCache[fileId]);
+        if (failedIds.has(fileId)) return Promise.resolve(null); // don't retry known failures
 
         return new Promise(async (resolve) => {
           try {
@@ -226,6 +229,7 @@
             const res = await fetch(url);
             if (!res.ok) {
               console.error(`Proxy returned ${res.status} for ${fileId}`);
+              failedIds.add(fileId);
               resolve(null);
               return;
             }
@@ -235,6 +239,7 @@
             resolve(objUrl);
           } catch (err) {
             console.error(`Error fetching ${fileId}:`, err);
+            failedIds.add(fileId);
             resolve(null);
           }
         });
@@ -268,9 +273,9 @@
           locations = locs;
           refreshStatus.textContent = `refreshed: ${new Date().toLocaleTimeString()} (${fileIds.length} images)`;
 
-          // Preload uncached images in background
+          // Preload uncached images in background (skip known failures)
           ids.forEach((id) => {
-            if (!blobCache[id]) fetchImageViaProxy(id);
+            if (!blobCache[id] && !failedIds.has(id)) fetchImageViaProxy(id);
           });
 
           return ids.length > 0;
@@ -282,6 +287,9 @@
       }
 
       // --- Show current image and location ---
+      let consecutiveFailures = 0;
+      const MAX_CONSECUTIVE_FAILURES = 5;
+
       async function showCurrentImage() {
         if (fileIds.length === 0) return;
         slideCounter.textContent = `${currentIndex + 1} / ${fileIds.length}`;
@@ -290,6 +298,7 @@
         const location = locations[currentIndex];
 
         if (url) {
+          consecutiveFailures = 0; // reset on success
           imgEl.style.opacity = 0;
           locationText.classList.remove("show");
 
@@ -304,11 +313,20 @@
             locationText.classList.add("show");
           }, 250);
         } else {
-          // Skip failed, try next
+          consecutiveFailures++;
+          if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+            // Stop hammering the proxy - something is broken (auth, CORS, etc)
+            loadingText.textContent = "All images failed to load. Check proxy.php / console for errors.";
+            loadingText.style.display = "block";
+            refreshStatus.textContent = "stopped - too many failures";
+            console.error("Stopped retrying after", MAX_CONSECUTIVE_FAILURES, "consecutive image failures.");
+            return; // do NOT schedule another retry
+          }
+          // Wait longer between retries so we don't spam the server
           setTimeout(() => {
             currentIndex = (currentIndex + 1) % fileIds.length;
             showCurrentImage();
-          }, 1000);
+          }, 3000);
         }
       }
 
