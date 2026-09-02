@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Destress Playlist</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #fafafa;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    padding: 60px 24px;
+    color: #1a1a1a;
+  }
+
+  .container {
+    max-width: 800px;
+    margin: 0 auto;
+  }
+
+  header {
+    margin-bottom: 48px;
+  }
+
+  h1 {
+    font-size: 32px;
+    font-weight: 300;
+    letter-spacing: -0.5px;
+    margin-bottom: 8px;
+    color: #1a1a1a;
+  }
+
+  .subtitle {
+    font-size: 15px;
+    color: #666;
+    font-weight: 400;
+  }
+
+  .controls {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+  }
+
+  .song-count {
+    color: #666;
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: 0.3px;
+  }
+
+  .refresh-btn {
+    padding: 8px 16px;
+    background: #1a1a1a;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: background 0.2s;
+    letter-spacing: 0.3px;
+  }
+
+  .refresh-btn:hover {
+    background: #333;
+  }
+
+  .search-bar {
+    margin-bottom: 32px;
+  }
+
+  .search-bar input {
+    width: 100%;
+    padding: 14px 20px;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    font-size: 15px;
+    transition: all 0.2s;
+    background: white;
+  }
+
+  .search-bar input:focus {
+    outline: none;
+    border-color: #1a1a1a;
+    box-shadow: 0 0 0 3px rgba(0,0,0,0.05);
+  }
+
+  #loading {
+    text-align: center;
+    color: #999;
+    padding: 80px 20px;
+    font-size: 15px;
+    font-weight: 400;
+  }
+
+  .song-list {
+    display: grid;
+    gap: 1px;
+    background: #e8e8e8;
+    border: 1px solid #e8e8e8;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .song-item {
+    background: white;
+    padding: 24px;
+    transition: background 0.2s;
+  }
+
+  .song-item:hover {
+    background: #f9f9f9;
+  }
+
+  .song-info {
+    margin-bottom: 16px;
+  }
+
+  .song-title {
+    font-size: 16px;
+    font-weight: 500;
+    color: #1a1a1a;
+    margin-bottom: 4px;
+    letter-spacing: -0.2px;
+  }
+
+  .song-artist {
+    font-size: 14px;
+    color: #666;
+    font-weight: 400;
+  }
+
+  .music-links {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .music-link {
+    padding: 6px 14px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 500;
+    transition: all 0.2s;
+    letter-spacing: 0.2px;
+    border: 1px solid;
+  }
+
+  .spotify {
+    background: white;
+    color: #1DB954;
+    border-color: #1DB954;
+  }
+
+  .spotify:hover {
+    background: #1DB954;
+    color: white;
+  }
+
+  .youtube {
+    background: white;
+    color: #FF0000;
+    border-color: #FF0000;
+  }
+
+  .youtube:hover {
+    background: #FF0000;
+    color: white;
+  }
+
+  .apple {
+    background: white;
+    color: #FA243C;
+    border-color: #FA243C;
+  }
+
+  .apple:hover {
+    background: #FA243C;
+    color: white;
+  }
+
+  .soundcloud {
+    background: white;
+    color: #ff8800;
+    border-color: #ff8800;
+  }
+
+  .soundcloud:hover {
+    background: #ff8800;
+    color: white;
+  }
+
+  .no-songs {
+    text-align: center;
+    padding: 80px 20px;
+    color: #999;
+  }
+
+  .no-songs-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    opacity: 0.5;
+  }
+
+  .no-songs h3 {
+    font-size: 18px;
+    font-weight: 500;
+    margin-bottom: 8px;
+    color: #333;
+  }
+
+  .no-songs p {
+    font-size: 14px;
+    color: #999;
+  }
+
+  .config-btn {
+    position: fixed;
+    bottom: 32px;
+    right: 32px;
+    width: 56px;
+    height: 56px;
+    background: #1a1a1a;
+    color: white;
+    border-radius: 50%;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 20px;
+    transition: all 0.2s;
+    border: none;
+  }
+
+  .config-btn:hover {
+    transform: scale(1.05);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+  }
+
+  .modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.4);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+
+  .modal.active {
+    display: flex;
+  }
+
+  .modal-content {
+    background: white;
+    padding: 40px;
+    border-radius: 16px;
+    max-width: 480px;
+    width: 90%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+  }
+
+  .modal-content h2 {
+    margin-bottom: 24px;
+    color: #1a1a1a;
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: -0.3px;
+  }
+
+  .modal-content label {
+    display: block;
+    margin-bottom: 8px;
+    color: #666;
+    font-weight: 500;
+    font-size: 13px;
+    letter-spacing: 0.2px;
+    text-transform: uppercase;
+  }
+
+  .modal-content input {
+    width: 100%;
+    padding: 14px 16px;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    margin-bottom: 24px;
+    font-size: 14px;
+  }
+
+  .modal-content input:focus {
+    outline: none;
+    border-color: #1a1a1a;
+    box-shadow: 0 0 0 3px rgba(0,0,0,0.05);
+  }
+
+  .modal-buttons {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+  }
+
+  .modal-buttons button {
+    padding: 12px 24px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 14px;
+    letter-spacing: 0.2px;
+  }
+
+  .cancel-btn {
+    background: #f5f5f5;
+    color: #666;
+  }
+
+  .cancel-btn:hover {
+    background: #e8e8e8;
+  }
+
+  .save-btn {
+    background: #1a1a1a;
+    color: white;
+  }
+
+  .save-btn:hover {
+    background: #333;
+  }
+
+  @media (max-width: 640px) {
+    body {
+      padding: 40px 16px;
+    }
+
+    h1 {
+      font-size: 28px;
+    }
+
+    .song-item {
+      padding: 20px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>Destress Playlist</h1>
+  </header>
+
+  <div class="controls">
+    <div class="song-count" id="song-count">0 songs</div>
+    <button class="refresh-btn" onclick="loadSongs()">Refresh</button>
+  </div>
+
+  <div class="search-bar">
+    <input type="text" id="search-input" placeholder="Search songs or artists...">
+  </div>
+
+  <div id="loading">Loading songs...</div>
+
+  <div class="song-list" id="song-list" style="display: none;"></div>
+
+  <div class="no-songs" id="no-songs" style="display: none;">
+    <div class="no-songs-icon">♪</div>
+    <h3>No songs yet</h3>
+    <p>Be the first to add a destress song to the playlist.</p>
+  </div>
+</div>
+
+<button class="config-btn" onclick="openConfig()">⚙</button>
+
+<div class="modal" id="config-modal">
+  <div class="modal-content">
+    <h2>Playlist Settings</h2>
+    <label>Google Sheet CSV URL</label>
+    <input type="text" id="csv-url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv">
+    <div class="modal-buttons">
+      <button class="cancel-btn" onclick="closeConfig()">Cancel</button>
+      <button class="save-btn" onclick="saveConfig()">Save & Load</button>
+    </div>
+  </div>
+</div>
+
+<script>
+    let allSongs = [];
+    let csvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQYsUaTSogIPWWxMMdiAAT1DUfX2cL88YowhQlJv_iC3INFqypSlyExfmYnrm369cXOWcVr22QA67DV/pub?output=csv";
+    let autoRefreshInterval = null;
+  
+    function parseCsv(text) {
+      const rows = [];
+      text.split('\n').forEach(line => {
+        const row = [];
+        let cur = '', inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          if (line[i] === '"') inQ = !inQ;
+          else if (line[i] === ',' && !inQ) { row.push(cur.trim()); cur = ''; }
+          else cur += line[i];
+        }
+        row.push(cur.trim());
+        rows.push(row);
+      });
+      return rows;
+    }
+  
+    function parseSongArtist(text) {
+      if (!text) return { song: '', artist: '' };
+      
+      let parts;
+      if (text.includes(' - ')) {
+        parts = text.split(' - ');
+      } else if (text.includes(' by ')) {
+        parts = text.split(' by ');
+      } else if (text.includes(' | ')) {
+        parts = text.split(' | ');
+      } else if (text.includes(' / ')) {
+        parts = text.split(' / ');
+      } else {
+        return { song: text.trim(), artist: '' };
+      }
+      
+      return {
+        song: parts[0].trim(),
+        artist: parts[1] ? parts[1].trim() : ''
+      };
+    }
+  
+    function createMusicLinks(song, artist) {
+      const query = encodeURIComponent(`${song} ${artist}`.trim());
+      
+      return {
+        spotify: `https://open.spotify.com/search/${query}`,
+        youtube: `https://music.youtube.com/search?q=${query}`,
+        apple: `https://music.apple.com/us/search?term=${query}`,
+        soundcloud: `https://soundcloud.com/search?q=${query}`
+      };
+    }
+  
+    async function loadSongs() {
+      if (!csvUrl) {
+        openConfig();
+        return;
+      }
+  
+      const loading = document.getElementById('loading');
+      const songList = document.getElementById('song-list');
+      const noSongs = document.getElementById('no-songs');
+      
+      loading.style.display = 'block';
+      songList.style.display = 'none';
+      noSongs.style.display = 'none';
+  
+      try {
+        const urlWithCacheBuster = csvUrl + (csvUrl.includes('?') ? '&' : '?') + `cacheBust=${Date.now()}`;
+        
+        const res = await fetch(urlWithCacheBuster, {
+          cache: 'no-store'
+        });
+        
+        if (!res.ok) throw new Error('Failed to fetch CSV');
+        
+        const text = await res.text();
+        const rows = parseCsv(text);
+  
+        allSongs = [];
+        
+        for (let i = 1; i < rows.length; i++) {
+          const songData = rows[i][4];
+          if (songData && songData.trim()) {
+            const parsed = parseSongArtist(songData);
+            if (parsed.song) {
+              allSongs.push({
+                song: parsed.song,
+                artist: parsed.artist,
+                original: songData
+              });
+            }
+          }
+        }
+  
+        displaySongs(allSongs);
+        
+      } catch (err) {
+        console.error('Error loading songs:', err);
+        loading.innerHTML = '<span style="color: #e53e3e;">Failed to load songs. Please check your CSV URL.</span>';
+      }
+    }
+  
+    function startAutoRefresh(intervalSeconds = 30) {
+      if (autoRefreshInterval) {
+        clearInterval(autoRefreshInterval);
+      }
+      
+      autoRefreshInterval = setInterval(() => {
+        loadSongs();
+      }, intervalSeconds * 1000);
+    }
+  
+    function stopAutoRefresh() {
+      if (autoRefreshInterval) {
+        clearInterval(autoRefreshInterval);
+        autoRefreshInterval = null;
+      }
+    }
+  
+    function displaySongs(songs) {
+      const loading = document.getElementById('loading');
+      const songList = document.getElementById('song-list');
+      const noSongs = document.getElementById('no-songs');
+      const songCount = document.getElementById('song-count');
+  
+      loading.style.display = 'none';
+  
+      if (songs.length === 0) {
+        songList.style.display = 'none';
+        noSongs.style.display = 'block';
+        songCount.textContent = '0 songs';
+        return;
+      }
+  
+      songList.style.display = 'grid';
+      noSongs.style.display = 'none';
+      songCount.textContent = `${songs.length} song${songs.length !== 1 ? 's' : ''}`;
+  
+      songList.innerHTML = songs.map(item => {
+        const links = createMusicLinks(item.song, item.artist);
+        
+        return `
+          <div class="song-item">
+            <div class="song-info">
+              <div class="song-title">${item.song}</div>
+              ${item.artist ? `<div class="song-artist">${item.artist}</div>` : ''}
+            </div>
+            <div class="music-links">
+              <a href="${links.spotify}" target="_blank" class="music-link spotify">
+                Spotify
+              </a>
+              <a href="${links.youtube}" target="_blank" class="music-link youtube">
+                YouTube
+              </a>
+              <a href="${links.apple}" target="_blank" class="music-link apple">
+                Apple Music
+              </a>
+              <a href="${links.soundcloud}" target="_blank" class="music-link soundcloud">
+                SoundCloud
+              </a>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  
+    document.getElementById('search-input').addEventListener('input', function(e) {
+      const query = e.target.value.toLowerCase();
+      
+      if (!query) {
+        displaySongs(allSongs);
+        return;
+      }
+  
+      const filtered = allSongs.filter(item => 
+        item.song.toLowerCase().includes(query) || 
+        item.artist.toLowerCase().includes(query)
+      );
+      
+      displaySongs(filtered);
+    });
+  
+    function openConfig() {
+      document.getElementById('csv-url').value = csvUrl;
+      document.getElementById('config-modal').classList.add('active');
+    }
+  
+    function closeConfig() {
+      document.getElementById('config-modal').classList.remove('active');
+    }
+  
+    function saveConfig() {
+      csvUrl = document.getElementById('csv-url').value.trim();
+      localStorage.setItem('playlistCsvUrl', csvUrl);
+      closeConfig();
+      loadSongs();
+      startAutoRefresh(10);
+    }
+  
+    document.getElementById('config-modal').addEventListener('click', function(e) {
+      if (e.target === this) closeConfig();
+    });
+  
+    if (csvUrl) {
+      loadSongs();
+      startAutoRefresh(30);
+    } else {
+      document.getElementById('loading').innerHTML = '<span style="color: #999;">Click the ⚙ button to configure your playlist</span>';
+    }
+  </script>
+
+</body>
+</html>
