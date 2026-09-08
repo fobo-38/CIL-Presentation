@@ -163,11 +163,12 @@
     </div>
 
     <script>
-      // ===== CONFIGURATION - PASTE CSV URL HERE =====
+      // ===== CONFIGURATION =====
       const csvUrl =
         "https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?output=csv";
       const imageColumn = 1; // 0-indexed
       const locationColumn = 2; // 0-indexed
+      const approvedColumn = 5; // 0-indexed
       // ===================================================
 
       let fileIds = [];
@@ -259,6 +260,10 @@
           for (let i = 1; i < rows.length; i++) {
             const imageUrl = rows[i][imageColumn];
             const location = rows[i][locationColumn] || "Location not provided";
+            const approved = (rows[i][approvedColumn] || "").trim().toLowerCase();
+
+            // Only show images that have been explicitly approved
+            if (approved !== "yes") continue;
 
             if (imageUrl && imageUrl.startsWith("http")) {
               const id = extractFileId(imageUrl);
