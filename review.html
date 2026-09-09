@@ -179,10 +179,8 @@
 
     <script>
       // ===== CONFIGURATION =====
-      const csvUrl =
-        "https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?output=csv";
-      const decisionsCsvUrl =
-        "https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?gid=295590902&single=true&output=csv";
+      const liveDataUrl =
+        "https://script.google.com/macros/s/AKfycbwNuQxZZE9-Qwk9H_g19Nn-mD59AxYrGbH67q-kP06HLCY-bs0B5NevIjZTX4ntHiPWhw/exec";
       const appsScriptUrl =
         "https://script.google.com/macros/s/AKfycbwNuQxZZE9-Qwk9H_g19Nn-mD59AxYrGbH67q-kP06HLCY-bs0B5NevIjZTX4ntHiPWhw/exec";
 
@@ -290,23 +288,20 @@
       async function loadSubmissions() {
         statusEl.textContent = "Loading...";
         try {
-          const bust = "&_=" + Date.now();
-          const [mainRes, decisionsRes] = await Promise.all([
-            fetch(csvUrl + bust, { cache: "no-store" }),
-            fetch(decisionsCsvUrl + bust, { cache: "no-store" }),
-          ]);
-          const mainText = await mainRes.text();
-          const decisionsText = await decisionsRes.text();
+          const bust = (liveDataUrl.includes("?") ? "&" : "?") + "_=" + Date.now();
+          const res = await fetch(liveDataUrl + bust, { cache: "no-store" });
+          const data = await res.json();
+          if (data.error) throw new Error(data.error);
 
-          const rows = parseCsv(mainText);
-          const decisionRows = parseCsv(decisionsText);
+          const rows = data.mainRows;
+          const decisionRows = data.decisionRows;
 
           // Build a lookup: fileId -> decision ("Yes"/"No")
           const decisionMap = {};
           for (let i = 1; i < decisionRows.length; i++) {
             const fid = decisionRows[i][0];
             const dec = decisionRows[i][1];
-            if (fid) decisionMap[fid.trim()] = (dec || "").trim();
+            if (fid) decisionMap[String(fid).trim()] = (dec || "").toString().trim();
           }
 
           allRows = [];

@@ -164,10 +164,8 @@
 
     <script>
       // ===== CONFIGURATION - PASTE CSV URL HERE =====
-      const csvUrl =
-        "https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?output=csv";
-      const decisionsCsvUrl =
-        "https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?gid=295590902&single=true&output=csv";
+      const liveDataUrl =
+        "https://script.google.com/macros/s/AKfycbwNuQxZZE9-Qwk9H_g19Nn-mD59AxYrGbH67q-kP06HLCY-bs0B5NevIjZTX4ntHiPWhw/exec";
       const imageColumn = 1; // 0-indexed
       const locationColumn = 2; // 0-indexed
       // approvedColumn removed - decisions now come from the ImageChoice tab, per individual photo - Column F
@@ -293,29 +291,26 @@
         });
       }
 
-      // --- Fetch CSV, extract file IDs and locations ---
+      // --- Fetch live data from Apps Script, extract file IDs and locations ---
       async function fetchFileIds() {
         try {
           refreshStatus.textContent = "refreshing...";
-          const bust = "&_=" + Date.now();
-          const [mainRes, decisionsRes] = await Promise.all([
-            fetch(csvUrl + bust, { cache: "no-store" }),
-            fetch(decisionsCsvUrl + bust, { cache: "no-store" }),
-          ]);
-          if (!mainRes.ok || !decisionsRes.ok) throw new Error("Bad response");
+          const bust = (liveDataUrl.includes("?") ? "&" : "?") + "_=" + Date.now();
+          const res = await fetch(liveDataUrl + bust, { cache: "no-store" });
+          if (!res.ok) throw new Error("Bad response");
 
-          const mainText = await mainRes.text();
-          const decisionsText = await decisionsRes.text();
+          const data = await res.json();
+          if (data.error) throw new Error(data.error);
 
-          const rows = parseCsv(mainText);
-          const decisionRows = parseCsv(decisionsText);
+          const rows = data.mainRows;
+          const decisionRows = data.decisionRows;
 
           // Build lookup: fileId -> decision
           const decisionMap = {};
           for (let i = 1; i < decisionRows.length; i++) {
             const fid = decisionRows[i][0];
             const dec = decisionRows[i][1];
-            if (fid) decisionMap[fid.trim()] = (dec || "").trim().toLowerCase();
+            if (fid) decisionMap[String(fid).trim()] = (dec || "").toString().trim().toLowerCase();
           }
 
           const newIds = [];
