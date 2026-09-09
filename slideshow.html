@@ -280,46 +280,56 @@
       async function fetchFileIds() {
         try {
           refreshStatus.textContent = "refreshing...";
-          // Cache-bust with a timestamp param + no-store to force a fresh network fetch every time
           const bustUrl = csvUrl + (csvUrl.includes('?') ? '&' : '?') + '_=' + Date.now();
           const res = await fetch(bustUrl, { cache: 'no-store' });
           if (!res.ok) throw new Error("Bad response");
           const text = await res.text();
           const rows = parseCsv(text);
 
-          const ids = [];
-          const locs = [];
+          const newIds = [];
+          const newLocs = [];
           for (let i = 1; i < rows.length; i++) {
             const imageUrl = rows[i][imageColumn];
             const location = rows[i][locationColumn] || "Location not provided";
             const approved = (rows[i][approvedColumn] || "").trim().toLowerCase();
 
-            // Only show images that have been explicitly approved
             if (approved !== "yes") continue;
 
             if (imageUrl && imageUrl.startsWith("http")) {
               const id = extractFileId(imageUrl);
               if (id) {
-                ids.push(id);
-                locs.push(location);
+                newIds.push(id);
+                newLocs.push(location);
               }
             }
           }
 
-          fileIds = ids;
-          locations = locs;
-          refreshStatus.textContent = `refreshed: ${new Date().toLocaleTimeString()} (${fileIds.length} images)`;
+          // Merge additively: only ADD newly-approved images this fetch found,
+          // never remove ones we've already shown, in case this particular fetch
+          // hit a stale CDN edge that hasn't caught up yet (Google's publish-to-web
+          // CSV can briefly serve out-of-date snapshots after an edit).
+          const existingIdSet = new Set(fileIds);
+          let addedCount = 0;
+          newIds.forEach((id, idx) => {
+            if (!existingIdSet.has(id)) {
+              fileIds.push(id);
+              locations.push(newLocs[idx]);
+              addedCount++;
+            }
+          });
+
+          refreshStatus.textContent = `refreshed: ${new Date().toLocaleTimeString()} (${fileIds.length} images${addedCount ? ", +" + addedCount + " new" : ""})`;
 
           // Preload uncached images in background (skip known failures)
-          ids.forEach((id) => {
+          fileIds.forEach((id) => {
             if (!blobCache[id] && !failedIds.has(id)) fetchImageViaProxy(id);
           });
 
-          return ids.length > 0;
+          return fileIds.length > 0;
         } catch (err) {
           refreshStatus.textContent = "refresh failed";
           console.error(err);
-          return false;
+          return fileIds.length > 0; // keep showing what we already have
         }
       }
 
