@@ -365,21 +365,19 @@
             });
           }
 
-          // Merge additively: only ADD newly-approved images this fetch found,
-          // never remove ones we've already shown, in case this particular fetch
-          // hit a stale CDN edge that hasn't caught up yet (Google's publish-to-web
-          // CSV can briefly serve out-of-date snapshots after an edit).
-          const existingIdSet = new Set(fileIds);
-          let addedCount = 0;
-          newIds.forEach((id, idx) => {
-            if (!existingIdSet.has(id)) {
-              fileIds.push(id);
-              locations.push(newLocs[idx]);
-              addedCount++;
-            }
-          });
+          // Replace the list outright each fetch - now that we're reading live
+          // data directly from Apps Script (no more CDN/publish-cache delay),
+          // we no longer need the additive-only workaround. This means images
+          // that get denied or reset to pending will correctly disappear.
+          fileIds = newIds;
+          locations = newLocs;
 
-          refreshStatus.textContent = `refreshed: ${new Date().toLocaleTimeString()} (${fileIds.length} images${addedCount ? ", +" + addedCount + " new" : ""})`;
+          // If the current slide no longer exists in the new list, reset to the start
+          if (currentIndex >= fileIds.length) {
+            currentIndex = 0;
+          }
+
+          refreshStatus.textContent = `refreshed: ${new Date().toLocaleTimeString()} (${fileIds.length} images)`;
 
           // Preload uncached images in background (skip known failures)
           fileIds.forEach((id) => {
