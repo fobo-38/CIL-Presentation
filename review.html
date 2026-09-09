@@ -1,391 +1,440 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Review Submissions</title>
-<style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Review Submissions</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
 
-  body {
-    background: #111;
-    color: #fff;
-    font-family: Arial, sans-serif;
-    padding: 20px;
-  }
+      body {
+        background: #111;
+        color: #fff;
+        font-family: Arial, sans-serif;
+        padding: 20px;
+      }
 
-  h1 {
-    margin-bottom: 20px;
-    font-size: 24px;
-  }
+      h1 {
+        margin-bottom: 20px;
+        font-size: 24px;
+      }
 
-  #status {
-    color: #999;
-    margin-bottom: 20px;
-    font-size: 14px;
-  }
+      #status {
+        color: #999;
+        margin-bottom: 20px;
+        font-size: 14px;
+      }
 
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 20px;
-  }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 20px;
+      }
 
-  .card {
-    background: #1e1e1e;
-    border-radius: 10px;
-    overflow: hidden;
-    border: 1px solid #333;
-  }
+      .card {
+        background: #1e1e1e;
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid #333;
+      }
 
-  .card img {
-    width: 100%;
-    height: 220px;
-    object-fit: cover;
-    display: block;
-    background: #000;
-  }
+      .card img {
+        width: 100%;
+        height: 220px;
+        object-fit: cover;
+        display: block;
+        background: #000;
+      }
 
-  .card-body {
-    padding: 12px 14px;
-  }
+      .card-body {
+        padding: 12px 14px;
+      }
 
-  .card-location {
-    font-size: 14px;
-    color: #ccc;
-    margin-bottom: 4px;
-  }
+      .card-location {
+        font-size: 14px;
+        color: #ccc;
+        margin-bottom: 4px;
+      }
 
-  .card-name {
-    font-size: 13px;
-    color: #888;
-    margin-bottom: 10px;
-  }
+      .card-name {
+        font-size: 13px;
+        color: #888;
+        margin-bottom: 10px;
+      }
 
-  .card-buttons {
-    display: flex;
-    gap: 8px;
-  }
+      .card-buttons {
+        display: flex;
+        gap: 8px;
+      }
 
-  button {
-    flex: 1;
-    padding: 10px;
-    border: none;
-    border-radius: 6px;
-    font-size: 14px;
-    font-weight: bold;
-    cursor: pointer;
-    transition: opacity 0.2s;
-  }
+      button {
+        flex: 1;
+        padding: 10px;
+        border: none;
+        border-radius: 6px;
+        font-size: 14px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: opacity 0.2s;
+      }
 
-  button:hover { opacity: 0.85; }
-  button:disabled { opacity: 0.4; cursor: not-allowed; }
+      button:hover {
+        opacity: 0.85;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
 
-  .approve-btn {
-    background: #2ecc71;
-    color: #000;
-  }
+      .approve-btn {
+        background: #2ecc71;
+        color: #000;
+      }
 
-  .deny-btn {
-    background: #e74c3c;
-    color: #fff;
-  }
+      .deny-btn {
+        background: #e74c3c;
+        color: #fff;
+      }
 
-  .decided-label {
-    text-align: center;
-    padding: 10px;
-    font-weight: bold;
-    border-radius: 6px;
-  }
+      .decided-label {
+        text-align: center;
+        padding: 10px;
+        font-weight: bold;
+        border-radius: 6px;
+      }
 
-  .decided-approved {
-    background: rgba(46, 204, 113, 0.2);
-    color: #2ecc71;
-  }
+      .decided-approved {
+        background: rgba(46, 204, 113, 0.2);
+        color: #2ecc71;
+      }
 
-  .decided-denied {
-    background: rgba(231, 76, 60, 0.2);
-    color: #e74c3c;
-  }
+      .decided-denied {
+        background: rgba(231, 76, 60, 0.2);
+        color: #e74c3c;
+      }
 
-  .empty-state {
-    color: #666;
-    font-size: 16px;
-    margin-top: 40px;
-    text-align: center;
-  }
+      .empty-state {
+        color: #666;
+        font-size: 16px;
+        margin-top: 40px;
+        text-align: center;
+      }
 
-  .filter-bar {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 20px;
-  }
+      .filter-bar {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 20px;
+      }
 
-  .filter-bar button {
-    flex: none;
-    padding: 8px 16px;
-    background: #2a2a2a;
-    color: #ccc;
-    border: 1px solid #444;
-  }
+      .filter-bar button {
+        flex: none;
+        padding: 8px 16px;
+        background: #2a2a2a;
+        color: #ccc;
+        border: 1px solid #444;
+      }
 
-  .filter-bar button.active {
-    background: #64b4ff;
-    color: #000;
-    border-color: #64b4ff;
-  }
-</style>
-</head>
-<body>
+      .filter-bar button.active {
+        background: #64b4ff;
+        color: #000;
+        border-color: #64b4ff;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Review Submissions</h1>
+    <div id="status">Loading...</div>
 
-<h1>Review Submissions</h1>
-<div id="status">Loading...</div>
+    <div class="filter-bar">
+      <button id="filter-pending" class="active">Pending</button>
+      <button id="filter-approved">Approved</button>
+      <button id="filter-denied">Denied</button>
+      <button id="filter-all">All</button>
+    </div>
 
-<div class="filter-bar">
-  <button id="filter-pending" class="active">Pending</button>
-  <button id="filter-approved">Approved</button>
-  <button id="filter-denied">Denied</button>
-  <button id="filter-all">All</button>
-</div>
+    <div class="grid" id="grid"></div>
+    <div class="empty-state" id="empty-state" style="display: none">No submissions to show.</div>
 
-<div class="grid" id="grid"></div>
-<div class="empty-state" id="empty-state" style="display:none;">No submissions to show.</div>
+    <script>
+      // ===== CONFIGURATION =====
+      const csvUrl =
+        "https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?output=csv";
+      const appsScriptUrl =
+        "https://script.google.com/macros/s/AKfycbwNuQxZZE9-Qwk9H_g19Nn-mD59AxYrGbH67q-kP06HLCY-bs0B5NevIjZTX4ntHiPWhw/exec";
 
-<script>
-  // ===== CONFIGURATION =====
-  const csvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?output=csv';
-  const appsScriptUrl = 'https://script.google.com/macros/s/AKfycbwNuQxZZE9-Qwk9H_g19Nn-mD59AxYrGbH67q-kP06HLCY-bs0B5NevIjZTX4ntHiPWhw/exec';
+      const timestampColumn = 0; // Column A
+      const imageColumn = 1; // Column B
+      const locationColumn = 2; // Column C
+      const nameColumn = 4; // Column E
+      const approvedColumn = 5; // Column F
+      // ==========================
 
-  const timestampColumn = 0; // Column A
-  const imageColumn = 1;     // Column B
-  const locationColumn = 2;  // Column C
-  const nameColumn = 4;      // Column E
-  const approvedColumn = 5;  // Column F
-  // ==========================
+      let allRows = [];
+      let currentFilter = "pending";
+      const blobCache = {};
 
-  let allRows = [];
-  let currentFilter = 'pending';
-  const blobCache = {};
+      const grid = document.getElementById("grid");
+      const statusEl = document.getElementById("status");
+      const emptyState = document.getElementById("empty-state");
 
-  const grid = document.getElementById('grid');
-  const statusEl = document.getElementById('status');
-  const emptyState = document.getElementById('empty-state');
+      function parseCsv(text) {
+        const rows = [];
+        let row = [];
+        let cur = "";
+        let inQ = false;
 
-  function parseCsv(text) {
-    const rows = [];
-    let row = [];
-    let cur = '';
-    let inQ = false;
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i];
 
-    for (let i = 0; i < text.length; i++) {
-      const ch = text[i];
-
-      if (inQ) {
-        if (ch === '"') {
-          if (text[i + 1] === '"') {
-            cur += '"';
-            i++;
+          if (inQ) {
+            if (ch === '"') {
+              if (text[i + 1] === '"') {
+                cur += '"';
+                i++;
+              } else {
+                inQ = false;
+              }
+            } else {
+              cur += ch;
+            }
           } else {
-            inQ = false;
+            if (ch === '"') {
+              inQ = true;
+            } else if (ch === ",") {
+              row.push(cur.trim());
+              cur = "";
+            } else if (ch === "\r") {
+              // ignore
+            } else if (ch === "\n") {
+              row.push(cur.trim());
+              rows.push(row);
+              row = [];
+              cur = "";
+            } else {
+              cur += ch;
+            }
           }
-        } else {
-          cur += ch;
         }
-      } else {
-        if (ch === '"') {
-          inQ = true;
-        } else if (ch === ',') {
-          row.push(cur.trim());
-          cur = '';
-        } else if (ch === '\r') {
-          // ignore
-        } else if (ch === '\n') {
+
+        if (cur.length > 0 || row.length > 0) {
           row.push(cur.trim());
           rows.push(row);
-          row = [];
-          cur = '';
-        } else {
-          cur += ch;
+        }
+
+        return rows;
+      }
+
+      function extractFileIds(cellText) {
+        if (!cellText) return [];
+        const pieces = cellText.split(/,\s*(?=https?:\/\/)/);
+        const ids = [];
+        pieces.forEach((piece) => {
+          const m =
+            piece.match(/open\?id=([a-zA-Z0-9_-]+)/) ||
+            piece.match(/\/d\/([a-zA-Z0-9_-]+)/) ||
+            piece.match(/id=([a-zA-Z0-9_-]+)/);
+          if (m) ids.push(m[1]);
+        });
+        return ids;
+      }
+
+      function splitLocations(cellText) {
+        if (!cellText) return [];
+        return cellText
+          .split(",")
+          .map((s) => s.trim())
+          .filter((s) => s.length > 0);
+      }
+
+      async function fetchImage(fileId) {
+        if (blobCache[fileId]) return blobCache[fileId];
+        try {
+          const res = await fetch(`/proxy.php?id=${fileId}`);
+          if (!res.ok) return null;
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          blobCache[fileId] = url;
+          return url;
+        } catch (err) {
+          console.error("Image fetch failed:", err);
+          return null;
         }
       }
-    }
 
-    if (cur.length > 0 || row.length > 0) {
-      row.push(cur.trim());
-      rows.push(row);
-    }
+      async function loadSubmissions() {
+        statusEl.textContent = "Loading...";
+        try {
+          const [mainRes, decisionsRes] = await Promise.all([
+            fetch(csvUrl + "&_=" + Date.now(), { cache: "no-store" }),
+            fetch(decisionsCsvUrl + "&_=" + Date.now(), { cache: "no-store" }),
+          ]);
+          const mainText = await mainRes.text();
+          const decisionsText = await decisionsRes.text();
 
-    return rows;
-  }
+          const rows = parseCsv(mainText);
+          const decisionRows = parseCsv(decisionsText);
 
-  function extractFileId(url) {
-    const m = url.match(/open\?id=([a-zA-Z0-9_-]+)/) ||
-              url.match(/\/d\/([a-zA-Z0-9_-]+)/) ||
-              url.match(/id=([a-zA-Z0-9_-]+)/);
-    return m ? m[1] : null;
-  }
-
-  async function fetchImage(fileId) {
-    if (blobCache[fileId]) return blobCache[fileId];
-    try {
-      const res = await fetch(`/proxy.php?id=${fileId}`);
-      if (!res.ok) return null;
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      blobCache[fileId] = url;
-      return url;
-    } catch (err) {
-      console.error('Image fetch failed:', err);
-      return null;
-    }
-  }
-
-  async function loadSubmissions() {
-    statusEl.textContent = 'Loading...';
-    try {
-      const res = await fetch(csvUrl);
-      const text = await res.text();
-      const rows = parseCsv(text);
-
-      allRows = [];
-      for (let i = 1; i < rows.length; i++) {
-        const timestamp = rows[i][timestampColumn];
-        const imageUrl = rows[i][imageColumn];
-        const location = rows[i][locationColumn] || 'Location not provided';
-        const name = rows[i][nameColumn] || '';
-        const approved = (rows[i][approvedColumn] || '').trim();
-
-        if (imageUrl && imageUrl.startsWith('http')) {
-          const fileId = extractFileId(imageUrl);
-          if (fileId) {
-            allRows.push({ timestamp, fileId, location, name, approved });
+          // Build a lookup: fileId -> decision ("Yes"/"No")
+          const decisionMap = {};
+          for (let i = 1; i < decisionRows.length; i++) {
+            const fid = decisionRows[i][0];
+            const dec = decisionRows[i][1];
+            if (fid) decisionMap[fid.trim()] = (dec || "").trim();
           }
+
+          allRows = [];
+          for (let i = 1; i < rows.length; i++) {
+            const timestamp = rows[i][timestampColumn];
+            const imageCell = rows[i][imageColumn];
+            const locationCell = rows[i][locationColumn] || "";
+            const name = rows[i][nameColumn] || "";
+
+            if (!imageCell || !imageCell.startsWith("http")) continue;
+
+            const fileIds = extractFileIds(imageCell);
+            const locs = splitLocations(locationCell);
+
+            fileIds.forEach((fileId, idx) => {
+              let location;
+              if (locs.length === fileIds.length) {
+                location = locs[idx];
+              } else if (locs.length === 1) {
+                location = locs[0];
+              } else {
+                location = locs[idx] || "Location not provided";
+              }
+              const approved = decisionMap[fileId] || "";
+              allRows.push({ timestamp, fileId, location, name, approved });
+            });
+          }
+
+          statusEl.textContent = `${allRows.length} total submissions`;
+          renderGrid();
+        } catch (err) {
+          statusEl.textContent = "Failed to load submissions.";
+          console.error(err);
         }
       }
 
-      statusEl.textContent = `${allRows.length} total submissions`;
-      renderGrid();
-    } catch (err) {
-      statusEl.textContent = 'Failed to load submissions.';
-      console.error(err);
-    }
-  }
-
-  function getFilteredRows() {
-    if (currentFilter === 'pending') return allRows.filter(r => r.approved === '');
-    if (currentFilter === 'approved') return allRows.filter(r => r.approved.toLowerCase() === 'yes');
-    if (currentFilter === 'denied') return allRows.filter(r => r.approved.toLowerCase() === 'no');
-    return allRows; // all
-  }
-
-  async function renderGrid() {
-    const rows = getFilteredRows();
-    grid.innerHTML = '';
-
-    if (rows.length === 0) {
-      emptyState.style.display = 'block';
-      return;
-    }
-    emptyState.style.display = 'none';
-
-    for (const row of rows) {
-      const card = document.createElement('div');
-      card.className = 'card';
-
-      const img = document.createElement('img');
-      img.alt = row.location;
-      card.appendChild(img);
-
-      const body = document.createElement('div');
-      body.className = 'card-body';
-
-      const locEl = document.createElement('div');
-      locEl.className = 'card-location';
-      locEl.textContent = row.location;
-      body.appendChild(locEl);
-
-      const nameEl = document.createElement('div');
-      nameEl.className = 'card-name';
-      nameEl.textContent = row.name ? `From: ${row.name}` : '';
-      body.appendChild(nameEl);
-
-      if (row.approved.toLowerCase() === 'yes') {
-        const label = document.createElement('div');
-        label.className = 'decided-label decided-approved';
-        label.textContent = '✓ Approved';
-        body.appendChild(label);
-      } else if (row.approved.toLowerCase() === 'no') {
-        const label = document.createElement('div');
-        label.className = 'decided-label decided-denied';
-        label.textContent = '✕ Denied';
-        body.appendChild(label);
-      } else {
-        const btnRow = document.createElement('div');
-        btnRow.className = 'card-buttons';
-
-        const approveBtn = document.createElement('button');
-        approveBtn.className = 'approve-btn';
-        approveBtn.textContent = 'Approve';
-        approveBtn.onclick = () => decide(row, 'Yes', approveBtn, denyBtn);
-
-        const denyBtn = document.createElement('button');
-        denyBtn.className = 'deny-btn';
-        denyBtn.textContent = 'Deny';
-        denyBtn.onclick = () => decide(row, 'No', approveBtn, denyBtn);
-
-        btnRow.appendChild(approveBtn);
-        btnRow.appendChild(denyBtn);
-        body.appendChild(btnRow);
+      function getFilteredRows() {
+        if (currentFilter === "pending") return allRows.filter((r) => r.approved === "");
+        if (currentFilter === "approved") return allRows.filter((r) => r.approved.toLowerCase() === "yes");
+        if (currentFilter === "denied") return allRows.filter((r) => r.approved.toLowerCase() === "no");
+        return allRows; // all
       }
 
-      card.appendChild(body);
-      grid.appendChild(card);
+      async function renderGrid() {
+        const rows = getFilteredRows();
+        grid.innerHTML = "";
 
-      // Load image async so the grid renders immediately
-      fetchImage(row.fileId).then(url => {
-        if (url) img.src = url;
-      });
-    }
-  }
+        if (rows.length === 0) {
+          emptyState.style.display = "block";
+          return;
+        }
+        emptyState.style.display = "none";
 
-  async function decide(row, decision, approveBtn, denyBtn) {
-    approveBtn.disabled = true;
-    denyBtn.disabled = true;
+        for (const row of rows) {
+          const card = document.createElement("div");
+          card.className = "card";
 
-    try {
-      const res = await fetch(appsScriptUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ fileId: row.fileId, decision: decision })
-      });
-      const result = await res.json();
-      console.log('Apps Script response:', result);
+          const img = document.createElement("img");
+          img.alt = row.location;
+          card.appendChild(img);
 
-      if (!result.success) {
-        throw new Error(result.error || 'Unknown error from Apps Script');
+          const body = document.createElement("div");
+          body.className = "card-body";
+
+          const locEl = document.createElement("div");
+          locEl.className = "card-location";
+          locEl.textContent = row.location;
+          body.appendChild(locEl);
+
+          const nameEl = document.createElement("div");
+          nameEl.className = "card-name";
+          nameEl.textContent = row.name ? `From: ${row.name}` : "";
+          body.appendChild(nameEl);
+
+          if (row.approved.toLowerCase() === "yes") {
+            const label = document.createElement("div");
+            label.className = "decided-label decided-approved";
+            label.textContent = "✓ Approved";
+            body.appendChild(label);
+          } else if (row.approved.toLowerCase() === "no") {
+            const label = document.createElement("div");
+            label.className = "decided-label decided-denied";
+            label.textContent = "✕ Denied";
+            body.appendChild(label);
+          } else {
+            const btnRow = document.createElement("div");
+            btnRow.className = "card-buttons";
+
+            const approveBtn = document.createElement("button");
+            approveBtn.className = "approve-btn";
+            approveBtn.textContent = "Approve";
+            approveBtn.onclick = () => decide(row, "Yes", approveBtn, denyBtn);
+
+            const denyBtn = document.createElement("button");
+            denyBtn.className = "deny-btn";
+            denyBtn.textContent = "Deny";
+            denyBtn.onclick = () => decide(row, "No", approveBtn, denyBtn);
+
+            btnRow.appendChild(approveBtn);
+            btnRow.appendChild(denyBtn);
+            body.appendChild(btnRow);
+          }
+
+          card.appendChild(body);
+          grid.appendChild(card);
+
+          // Load image async so the grid renders immediately
+          fetchImage(row.fileId).then((url) => {
+            if (url) img.src = url;
+          });
+        }
       }
 
-      row.approved = decision;
-      renderGrid(); // re-render to reflect the change / remove from pending filter
-    } catch (err) {
-      console.error('Failed to submit decision:', err);
-      approveBtn.disabled = false;
-      denyBtn.disabled = false;
-      alert('Failed to save decision. Check console for details.');
-    }
-  }
+      async function decide(row, decision, approveBtn, denyBtn) {
+        approveBtn.disabled = true;
+        denyBtn.disabled = true;
 
-  // Filter buttons
-  document.querySelectorAll('.filter-bar button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.filter-bar button').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      currentFilter = btn.id.replace('filter-', '');
-      renderGrid();
-    });
-  });
+        try {
+          const res = await fetch(appsScriptUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ fileId: row.fileId, decision: decision }),
+          });
+          const result = await res.json();
+          console.log("Apps Script response:", result);
 
-  loadSubmissions();
-</script>
-</body>
+          if (!result.success) {
+            throw new Error(result.error || "Unknown error from Apps Script");
+          }
+
+          row.approved = decision;
+          renderGrid(); // re-render to reflect the change / remove from pending filter
+        } catch (err) {
+          console.error("Failed to submit decision:", err);
+          approveBtn.disabled = false;
+          denyBtn.disabled = false;
+          alert("Failed to save decision. Check console for details.");
+        }
+      }
+
+      // Filter buttons
+      document.querySelectorAll(".filter-bar button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".filter-bar button").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          currentFilter = btn.id.replace("filter-", "");
+          renderGrid();
+        });
+      });
+
+      loadSubmissions();
+    </script>
+  </body>
 </html>

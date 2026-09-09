@@ -166,9 +166,11 @@
       // ===== CONFIGURATION - PASTE CSV URL HERE =====
       const csvUrl =
         "https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?output=csv";
+      const decisionsCsvUrl =
+        "https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?gid=295590902&single=true&output=csv";
       const imageColumn = 1; // 0-indexed
       const locationColumn = 2; // 0-indexed
-      const approvedColumn = 5; // 0-indexed - Column F
+      // approvedColumn removed - decisions now come from the ImageChoice tab, per individual photo - Column F
       // ===================================================
 
       let fileIds = [];
@@ -239,13 +241,28 @@
         return rows;
       }
 
-      // --- Extract file ID ---
-      function extractFileId(url) {
-        const m =
-          url.match(/open\?id=([a-zA-Z0-9_-]+)/) ||
-          url.match(/\/d\/([a-zA-Z0-9_-]+)/) ||
-          url.match(/id=([a-zA-Z0-9_-]+)/);
-        return m ? m[1] : null;
+      // --- Extract ALL file IDs from a cell that may contain multiple comma-separated Drive URLs ---
+      function extractFileIds(cellText) {
+        if (!cellText) return [];
+        const pieces = cellText.split(/,\s*(?=https?:\/\/)/);
+        const ids = [];
+        pieces.forEach((piece) => {
+          const m =
+            piece.match(/open\?id=([a-zA-Z0-9_-]+)/) ||
+            piece.match(/\/d\/([a-zA-Z0-9_-]+)/) ||
+            piece.match(/id=([a-zA-Z0-9_-]+)/);
+          if (m) ids.push(m[1]);
+        });
+        return ids;
+      }
+
+      // --- Split a locations cell into individual location strings ---
+      function splitLocations(cellText) {
+        if (!cellText) return [];
+        return cellText
+          .split(",")
+          .map((s) => s.trim())
+          .filter((s) => s.length > 0);
       }
 
       // --- Fetch image via PHP proxy ---
@@ -280,28 +297,54 @@
       async function fetchFileIds() {
         try {
           refreshStatus.textContent = "refreshing...";
-          const bustUrl = csvUrl + (csvUrl.includes('?') ? '&' : '?') + '_=' + Date.now();
-          const res = await fetch(bustUrl, { cache: 'no-store' });
-          if (!res.ok) throw new Error("Bad response");
-          const text = await res.text();
-          const rows = parseCsv(text);
+          const bust = "&_=" + Date.now();
+          const [mainRes, decisionsRes] = await Promise.all([
+            fetch(csvUrl + bust, { cache: "no-store" }),
+            fetch(decisionsCsvUrl + bust, { cache: "no-store" }),
+          ]);
+          if (!mainRes.ok || !decisionsRes.ok) throw new Error("Bad response");
+
+          const mainText = await mainRes.text();
+          const decisionsText = await decisionsRes.text();
+
+          const rows = parseCsv(mainText);
+          const decisionRows = parseCsv(decisionsText);
+
+          // Build lookup: fileId -> decision
+          const decisionMap = {};
+          for (let i = 1; i < decisionRows.length; i++) {
+            const fid = decisionRows[i][0];
+            const dec = decisionRows[i][1];
+            if (fid) decisionMap[fid.trim()] = (dec || "").trim().toLowerCase();
+          }
 
           const newIds = [];
           const newLocs = [];
           for (let i = 1; i < rows.length; i++) {
-            const imageUrl = rows[i][imageColumn];
-            const location = rows[i][locationColumn] || "Location not provided";
-            const approved = (rows[i][approvedColumn] || "").trim().toLowerCase();
+            const imageCell = rows[i][imageColumn];
+            const locationCell = rows[i][locationColumn] || "";
 
-            if (approved !== "yes") continue;
+            if (!imageCell || !imageCell.startsWith("http")) continue;
 
-            if (imageUrl && imageUrl.startsWith("http")) {
-              const id = extractFileId(imageUrl);
-              if (id) {
-                newIds.push(id);
-                newLocs.push(location);
+            const ids = extractFileIds(imageCell);
+            const locs = splitLocations(locationCell);
+
+            ids.forEach((id, idx) => {
+              // Only include images individually approved in the ImageChoice tab
+              if (decisionMap[id] !== "yes") return;
+
+              let loc;
+              if (locs.length === ids.length) {
+                loc = locs[idx];
+              } else if (locs.length === 1) {
+                loc = locs[0];
+              } else {
+                loc = locs[idx] || "Location not provided";
               }
-            }
+
+              newIds.push(id);
+              newLocs.push(loc);
+            });
           }
 
           // Merge additively: only ADD newly-approved images this fetch found,
