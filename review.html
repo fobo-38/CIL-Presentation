@@ -105,6 +105,41 @@
         padding: 10px;
         font-weight: bold;
         border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+
+      .decided-label .status-text {
+        flex: none;
+      }
+
+      .status-change-btns {
+        display: flex;
+        gap: 6px;
+      }
+
+      .status-change-btns button {
+        flex: none;
+        padding: 6px 10px;
+        font-size: 12px;
+        border-radius: 5px;
+      }
+
+      .btn-to-pending {
+        background: #444;
+        color: #ccc;
+      }
+
+      .btn-to-approved {
+        background: #2ecc71;
+        color: #000;
+      }
+
+      .btn-to-denied {
+        background: #e74c3c;
+        color: #fff;
       }
 
       .decided-approved {
@@ -615,12 +650,32 @@
           if (row.approved.toLowerCase() === "yes") {
             const label = document.createElement("div");
             label.className = "decided-label decided-approved";
-            label.textContent = "✓ Approved";
+            label.innerHTML = `
+              <span class="status-text">✓ Approved</span>
+              <div class="status-change-btns">
+                <button class="btn-to-pending" title="Reset to pending">↺</button>
+                <button class="btn-to-denied" title="Change to denied">✕</button>
+              </div>
+            `;
+            label.querySelector(".btn-to-pending").onclick = (btnEl) =>
+              changeStatus(row, "", label.querySelectorAll("button"));
+            label.querySelector(".btn-to-denied").onclick = () =>
+              changeStatus(row, "No", label.querySelectorAll("button"));
             body.appendChild(label);
           } else if (row.approved.toLowerCase() === "no") {
             const label = document.createElement("div");
             label.className = "decided-label decided-denied";
-            label.textContent = "✕ Denied";
+            label.innerHTML = `
+              <span class="status-text">✕ Denied</span>
+              <div class="status-change-btns">
+                <button class="btn-to-pending" title="Reset to pending">↺</button>
+                <button class="btn-to-approved" title="Change to approved">✓</button>
+              </div>
+            `;
+            label.querySelector(".btn-to-pending").onclick = () =>
+              changeStatus(row, "", label.querySelectorAll("button"));
+            label.querySelector(".btn-to-approved").onclick = () =>
+              changeStatus(row, "Yes", label.querySelectorAll("button"));
             body.appendChild(label);
           } else {
             const btnRow = document.createElement("div");
@@ -744,6 +799,31 @@
           alert("Failed to save changes. Check console for details.");
           saveBtn.disabled = false;
           saveBtn.textContent = "Save";
+        }
+      }
+
+      async function changeStatus(row, newDecision, buttons) {
+        buttons.forEach((b) => (b.disabled = true));
+
+        try {
+          const res = await fetch(appsScriptUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ fileId: row.fileId, decision: newDecision }),
+          });
+          const result = await res.json();
+          console.log("Status change response:", result);
+
+          if (!result.success) {
+            throw new Error(result.error || "Unknown error");
+          }
+
+          row.approved = newDecision;
+          renderGrid(); // re-render so it moves to the correct filter tab
+        } catch (err) {
+          console.error("Failed to change status:", err);
+          alert("Failed to change status. Check console for details.");
+          buttons.forEach((b) => (b.disabled = false));
         }
       }
 
