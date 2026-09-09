@@ -143,6 +143,24 @@
         color: #000;
         border-color: #64b4ff;
       }
+      .card-error {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 8px;
+        height: 220px;
+        background: #2a1515;
+        color: #ff8a8a;
+        font-size: 13px;
+        text-align: center;
+        padding: 10px;
+      }
+
+      .card-error a {
+        color: #64b4ff;
+        text-decoration: underline;
+      }
     </style>
   </head>
   <body>
@@ -255,7 +273,10 @@
         if (blobCache[fileId]) return blobCache[fileId];
         try {
           const res = await fetch(`/proxy.php?id=${fileId}`);
-          if (!res.ok) return null;
+          if (!res.ok) {
+            console.error(`Proxy returned ${res.status} for ${fileId}`);
+            return null;
+          }
           const blob = await res.blob();
           const url = URL.createObjectURL(blob);
           blobCache[fileId] = url;
@@ -343,9 +364,12 @@
           const card = document.createElement("div");
           card.className = "card";
 
+          // Placeholder image element - replaced with error fallback if it fails to load
+          const imgWrapper = document.createElement("div");
           const img = document.createElement("img");
           img.alt = row.location;
-          card.appendChild(img);
+          imgWrapper.appendChild(img);
+          card.appendChild(imgWrapper);
 
           const body = document.createElement("div");
           body.className = "card-body";
@@ -394,7 +418,18 @@
 
           // Load image async so the grid renders immediately
           fetchImage(row.fileId).then((url) => {
-            if (url) img.src = url;
+            if (url) {
+              img.src = url;
+            } else {
+              // Show a fallback with a direct Drive link instead of a blank/black box
+              const driveUrl = `https://drive.google.com/file/d/${row.fileId}/view`;
+              imgWrapper.innerHTML = `
+                <div class="card-error">
+                  <div>⚠ Couldn't load this image</div>
+                  <a href="${driveUrl}" target="_blank" rel="noopener">Open directly in Google Drive</a>
+                </div>
+              `;
+            }
           });
         }
       }
