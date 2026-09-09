@@ -161,6 +161,79 @@
         color: #64b4ff;
         text-decoration: underline;
       }
+
+      .img-wrapper {
+        position: relative;
+      }
+
+      .edit-btn {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        background: rgba(0, 0, 0, 0.7);
+        color: #fff;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        border-radius: 6px;
+        padding: 6px 10px;
+        font-size: 12px;
+        opacity: 0;
+        transition: opacity 0.2s;
+        cursor: pointer;
+        flex: none;
+      }
+
+      .img-wrapper:hover .edit-btn {
+        opacity: 1;
+      }
+
+      .edit-panel {
+        display: none;
+        padding: 12px 14px;
+        background: #16162a;
+        border-top: 1px solid #333;
+      }
+
+      .edit-panel.open {
+        display: block;
+      }
+
+      .edit-panel label {
+        display: block;
+        color: #999;
+        font-size: 12px;
+        margin-bottom: 4px;
+        margin-top: 10px;
+      }
+
+      .edit-panel label:first-child {
+        margin-top: 0;
+      }
+
+      .edit-panel input {
+        width: 100%;
+        padding: 8px 10px;
+        background: #0f0f1e;
+        border: 1px solid #444;
+        border-radius: 6px;
+        color: #fff;
+        font-size: 13px;
+      }
+
+      .edit-panel .edit-buttons {
+        display: flex;
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .edit-save-btn {
+        background: #64b4ff;
+        color: #000;
+      }
+
+      .edit-cancel-btn {
+        background: #333;
+        color: #ccc;
+      }
     </style>
   </head>
   <body>
@@ -191,6 +264,7 @@
       // ==========================
 
       let allRows = [];
+      let overridesMap = {}; // fileId -> { location, correctedFileId }
       let currentFilter = "pending";
       const blobCache = {};
 
@@ -295,6 +369,7 @@
 
           const rows = data.mainRows;
           const decisionRows = data.decisionRows;
+          const overrideRows = data.overrideRows || [];
 
           // Build a lookup: fileId -> decision ("Yes"/"No")
           const decisionMap = {};
@@ -302,6 +377,20 @@
             const fid = decisionRows[i][0];
             const dec = decisionRows[i][1];
             if (fid) decisionMap[String(fid).trim()] = (dec || "").toString().trim();
+          }
+
+          // Build a lookup: fileId -> { location, correctedFileId }
+          overridesMap = {};
+          for (let i = 1; i < overrideRows.length; i++) {
+            const fid = overrideRows[i][0];
+            const loc = overrideRows[i][1];
+            const corrected = overrideRows[i][2];
+            if (fid) {
+              overridesMap[String(fid).trim()] = {
+                location: (loc || "").toString().trim(),
+                correctedFileId: (corrected || "").toString().trim(),
+              };
+            }
           }
 
           allRows = [];
@@ -325,8 +414,18 @@
               } else {
                 location = locs[idx] || "Location not provided";
               }
+
+              // Apply override location if one has been set
+              const override = overridesMap[fileId];
+              if (override && override.location) {
+                location = override.location;
+              }
+              // Use the replacement image ID if one has been set, but keep the
+              // ORIGINAL fileId as the identity for approve/deny and future edits
+              const displayFileId = override && override.correctedFileId ? override.correctedFileId : fileId;
+
               const approved = decisionMap[fileId] || "";
-              allRows.push({ timestamp, fileId, location, name, approved });
+              allRows.push({ timestamp, fileId, displayFileId, location, name, approved });
             });
           }
 
@@ -361,10 +460,52 @@
 
           // Placeholder image element - replaced with error fallback if it fails to load
           const imgWrapper = document.createElement("div");
+          imgWrapper.className = "img-wrapper";
           const img = document.createElement("img");
           img.alt = row.location;
           imgWrapper.appendChild(img);
+
+          const editBtn = document.createElement("button");
+          editBtn.className = "edit-btn";
+          editBtn.textContent = "✎ Edit";
+          imgWrapper.appendChild(editBtn);
+
           card.appendChild(imgWrapper);
+
+          // Inline edit panel (hidden until Edit is clicked)
+          const editPanel = document.createElement("div");
+          editPanel.className = "edit-panel";
+          editPanel.innerHTML = `
+            <label>Location</label>
+            <input type="text" class="edit-location" value="${row.location.replace(/"/g, "&quot;")}">
+            <label>Replacement Drive link or ID (only if the image won't load)</label>
+            <input type="text" class="edit-fileid" placeholder="Paste a working Drive link or file ID">
+            <div class="edit-buttons">
+              <button class="edit-save-btn">Save</button>
+              <button class="edit-cancel-btn">Cancel</button>
+            </div>
+          `;
+          card.appendChild(editPanel);
+
+          editBtn.onclick = () => {
+            editPanel.classList.toggle("open");
+          };
+
+          editPanel.querySelector(".edit-cancel-btn").onclick = () => {
+            editPanel.classList.remove("open");
+          };
+
+          editPanel.querySelector(".edit-save-btn").onclick = async () => {
+            const newLocation = editPanel.querySelector(".edit-location").value.trim();
+            const rawFileIdInput = editPanel.querySelector(".edit-fileid").value.trim();
+            // Accept either a raw file ID or a full Drive URL
+            let newCorrectedFileId = "";
+            if (rawFileIdInput) {
+              const extracted = extractFileIds(rawFileIdInput);
+              newCorrectedFileId = extracted.length > 0 ? extracted[0] : rawFileIdInput;
+            }
+            await saveOverride(row.fileId, newLocation, newCorrectedFileId, editPanel);
+          };
 
           const body = document.createElement("div");
           body.className = "card-body";
@@ -412,20 +553,54 @@
           grid.appendChild(card);
 
           // Load image async so the grid renders immediately
-          fetchImage(row.fileId).then((url) => {
+          fetchImage(row.displayFileId).then((url) => {
             if (url) {
               img.src = url;
             } else {
               // Show a fallback with a direct Drive link instead of a blank/black box
-              const driveUrl = `https://drive.google.com/file/d/${row.fileId}/view`;
+              const driveUrl = `https://drive.google.com/file/d/${row.displayFileId}/view`;
               imgWrapper.innerHTML = `
                 <div class="card-error">
                   <div>⚠ Couldn't load this image</div>
                   <a href="${driveUrl}" target="_blank" rel="noopener">Open directly in Google Drive</a>
                 </div>
               `;
+              imgWrapper.appendChild(editBtn); // keep the edit button accessible even on failed loads
             }
           });
+        }
+      }
+
+      async function saveOverride(originalFileId, location, correctedFileId, editPanel) {
+        const saveBtn = editPanel.querySelector(".edit-save-btn");
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Saving...";
+
+        try {
+          const res = await fetch(appsScriptUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              type: "override",
+              fileId: originalFileId,
+              location: location,
+              correctedFileId: correctedFileId,
+            }),
+          });
+          const result = await res.json();
+          console.log("Override save response:", result);
+
+          if (!result.success) {
+            throw new Error(result.error || "Unknown error");
+          }
+
+          editPanel.classList.remove("open");
+          await loadSubmissions(); // reload so the fix is reflected immediately
+        } catch (err) {
+          console.error("Failed to save override:", err);
+          alert("Failed to save changes. Check console for details.");
+          saveBtn.disabled = false;
+          saveBtn.textContent = "Save";
         }
       }
 

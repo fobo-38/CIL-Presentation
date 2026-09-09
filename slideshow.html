@@ -304,6 +304,7 @@
 
           const rows = data.mainRows;
           const decisionRows = data.decisionRows;
+          const overrideRows = data.overrideRows || [];
 
           // Build lookup: fileId -> decision
           const decisionMap = {};
@@ -311,6 +312,20 @@
             const fid = decisionRows[i][0];
             const dec = decisionRows[i][1];
             if (fid) decisionMap[String(fid).trim()] = (dec || "").toString().trim().toLowerCase();
+          }
+
+          // Build lookup: fileId -> { location, correctedFileId }
+          const overridesMap = {};
+          for (let i = 1; i < overrideRows.length; i++) {
+            const fid = overrideRows[i][0];
+            const loc = overrideRows[i][1];
+            const corrected = overrideRows[i][2];
+            if (fid) {
+              overridesMap[String(fid).trim()] = {
+                location: (loc || "").toString().trim(),
+                correctedFileId: (corrected || "").toString().trim(),
+              };
+            }
           }
 
           const newIds = [];
@@ -337,7 +352,15 @@
                 loc = locs[idx] || "Location not provided";
               }
 
-              newIds.push(id);
+              // Apply any manual overrides (typo fixes / replacement images)
+              const override = overridesMap[id];
+              let displayId = id;
+              if (override) {
+                if (override.location) loc = override.location;
+                if (override.correctedFileId) displayId = override.correctedFileId;
+              }
+
+              newIds.push(displayId);
               newLocs.push(loc);
             });
           }
@@ -470,7 +493,7 @@
       });
 
       document.getElementById("refresh-live").addEventListener("change", function () {
-        refreshInterval = (parseInt(this.value, 10) || 15) * 1000;
+        refreshInterval = (parseInt(this.value, 10) || 30) * 1000;
         startRefreshLoop();
       });
 
