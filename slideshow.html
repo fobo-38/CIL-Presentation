@@ -491,7 +491,7 @@
       });
 
       document.getElementById("refresh-live").addEventListener("change", function () {
-        refreshInterval = (parseInt(this.value, 10) || 30) * 1000;
+        refreshInterval = (parseInt(this.value, 10) || 15) * 1000;
         startRefreshLoop();
       });
 
