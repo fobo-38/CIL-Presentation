@@ -173,17 +173,48 @@
 
   function parseCsv(text) {
     const rows = [];
-    text.split('\n').forEach(line => {
-      const row = [];
-      let cur = '', inQ = false;
-      for (let i = 0; i < line.length; i++) {
-        if (line[i] === '"') inQ = !inQ;
-        else if (line[i] === ',' && !inQ) { row.push(cur.trim()); cur = ''; }
-        else cur += line[i];
+    let row = [];
+    let cur = '';
+    let inQ = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+
+      if (inQ) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQ = false;
+          }
+        } else {
+          cur += ch;
+        }
+      } else {
+        if (ch === '"') {
+          inQ = true;
+        } else if (ch === ',') {
+          row.push(cur.trim());
+          cur = '';
+        } else if (ch === '\r') {
+          // ignore
+        } else if (ch === '\n') {
+          row.push(cur.trim());
+          rows.push(row);
+          row = [];
+          cur = '';
+        } else {
+          cur += ch;
+        }
       }
+    }
+
+    if (cur.length > 0 || row.length > 0) {
       row.push(cur.trim());
       rows.push(row);
-    });
+    }
+
     return rows;
   }
 

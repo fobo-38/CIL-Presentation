@@ -189,23 +189,53 @@
       const refreshStatus = document.getElementById("refresh-status");
       const playPauseBtn = document.getElementById("play-pause-btn");
 
-      // --- CSV parser ---
+      // --- CSV parser (properly handles quoted fields containing embedded newlines/commas) ---
       function parseCsv(text) {
         const rows = [];
-        text.split("\n").forEach((line) => {
-          const row = [];
-          let cur = "",
-            inQ = false;
-          for (let i = 0; i < line.length; i++) {
-            if (line[i] === '"') inQ = !inQ;
-            else if (line[i] === "," && !inQ) {
+        let row = [];
+        let cur = "";
+        let inQ = false;
+
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i];
+
+          if (inQ) {
+            if (ch === '"') {
+              // Check for escaped quote ("")
+              if (text[i + 1] === '"') {
+                cur += '"';
+                i++; // skip the second quote
+              } else {
+                inQ = false;
+              }
+            } else {
+              cur += ch; // includes literal newlines inside quoted fields
+            }
+          } else {
+            if (ch === '"') {
+              inQ = true;
+            } else if (ch === ",") {
               row.push(cur.trim());
               cur = "";
-            } else cur += line[i];
+            } else if (ch === "\r") {
+              // ignore carriage returns, handle on \n
+            } else if (ch === "\n") {
+              row.push(cur.trim());
+              rows.push(row);
+              row = [];
+              cur = "";
+            } else {
+              cur += ch;
+            }
           }
+        }
+
+        // push final field/row if text didn't end with a newline
+        if (cur.length > 0 || row.length > 0) {
           row.push(cur.trim());
           rows.push(row);
-        });
+        }
+
         return rows;
       }
 
