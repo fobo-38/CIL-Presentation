@@ -163,12 +163,12 @@
     </div>
 
     <script>
-      // ===== CONFIGURATION =====
+      // ===== CONFIGURATION - PASTE CSV URL HERE =====
       const csvUrl =
         "https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?output=csv";
       const imageColumn = 1; // 0-indexed
       const locationColumn = 2; // 0-indexed
-      const approvedColumn = 5; // 0-indexed
+      const approvedColumn = 5; // 0-indexed - Column F
       // ===================================================
 
       let fileIds = [];
@@ -250,7 +250,9 @@
       async function fetchFileIds() {
         try {
           refreshStatus.textContent = "refreshing...";
-          const res = await fetch(csvUrl);
+          // Cache-bust with a timestamp param + no-store to force a fresh network fetch every time
+          const bustUrl = csvUrl + (csvUrl.includes('?') ? '&' : '?') + '_=' + Date.now();
+          const res = await fetch(bustUrl, { cache: 'no-store' });
           if (!res.ok) throw new Error("Bad response");
           const text = await res.text();
           const rows = parseCsv(text);
