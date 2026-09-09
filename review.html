@@ -480,6 +480,8 @@
             <input type="text" class="edit-location" value="${row.location.replace(/"/g, "&quot;")}">
             <label>Replacement Drive link or ID (only if the image won't load)</label>
             <input type="text" class="edit-fileid" placeholder="Paste a working Drive link or file ID">
+            <label>...or upload a screenshot/photo directly</label>
+            <input type="file" class="edit-upload" accept="image/*">
             <div class="edit-buttons">
               <button class="edit-save-btn">Save</button>
               <button class="edit-cancel-btn">Cancel</button>
@@ -498,13 +500,21 @@
           editPanel.querySelector(".edit-save-btn").onclick = async () => {
             const newLocation = editPanel.querySelector(".edit-location").value.trim();
             const rawFileIdInput = editPanel.querySelector(".edit-fileid").value.trim();
-            // Accept either a raw file ID or a full Drive URL
-            let newCorrectedFileId = "";
-            if (rawFileIdInput) {
-              const extracted = extractFileIds(rawFileIdInput);
-              newCorrectedFileId = extracted.length > 0 ? extracted[0] : rawFileIdInput;
+            const uploadInput = editPanel.querySelector(".edit-upload");
+            const uploadedFile = uploadInput.files[0];
+
+            if (uploadedFile) {
+              // Screenshot/photo upload path
+              await uploadReplacementImage(row.fileId, newLocation, uploadedFile, editPanel);
+            } else {
+              // Link/ID path (existing behavior)
+              let newCorrectedFileId = "";
+              if (rawFileIdInput) {
+                const extracted = extractFileIds(rawFileIdInput);
+                newCorrectedFileId = extracted.length > 0 ? extracted[0] : rawFileIdInput;
+              }
+              await saveOverride(row.fileId, newLocation, newCorrectedFileId, editPanel);
             }
-            await saveOverride(row.fileId, newLocation, newCorrectedFileId, editPanel);
           };
 
           const body = document.createElement("div");
@@ -568,6 +578,57 @@
               imgWrapper.appendChild(editBtn); // keep the edit button accessible even on failed loads
             }
           });
+        }
+      }
+
+      // Convert a File object to a plain base64 string (no data: prefix)
+      function fileToBase64(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const result = reader.result; // "data:image/jpeg;base64,AAAA..."
+            const base64 = result.split(",")[1];
+            resolve(base64);
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function uploadReplacementImage(originalFileId, location, file, editPanel) {
+        const saveBtn = editPanel.querySelector(".edit-save-btn");
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Uploading...";
+
+        try {
+          const base64Data = await fileToBase64(file);
+
+          const res = await fetch(appsScriptUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              type: "upload_replacement",
+              fileId: originalFileId,
+              location: location,
+              imageData: base64Data,
+              mimeType: file.type || "image/jpeg",
+              fileName: file.name || "replacement.jpg",
+            }),
+          });
+          const result = await res.json();
+          console.log("Upload response:", result);
+
+          if (!result.success) {
+            throw new Error(result.error || "Unknown error");
+          }
+
+          editPanel.classList.remove("open");
+          await loadSubmissions();
+        } catch (err) {
+          console.error("Failed to upload replacement image:", err);
+          alert("Failed to upload image. Check console for details.");
+          saveBtn.disabled = false;
+          saveBtn.textContent = "Save";
         }
       }
 
