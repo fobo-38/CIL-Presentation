@@ -234,6 +234,51 @@
         background: #333;
         color: #ccc;
       }
+
+      .paste-zone {
+        margin-top: 6px;
+        padding: 14px;
+        border: 2px dashed #444;
+        border-radius: 8px;
+        text-align: center;
+        color: #888;
+        font-size: 12px;
+        cursor: text;
+        transition:
+          border-color 0.2s,
+          color 0.2s;
+      }
+
+      .paste-zone:focus {
+        outline: none;
+        border-color: #64b4ff;
+        color: #64b4ff;
+      }
+
+      .paste-zone.has-image {
+        border-color: #2ecc71;
+        border-style: solid;
+        padding: 8px;
+      }
+
+      .paste-zone img {
+        max-width: 100%;
+        max-height: 120px;
+        border-radius: 4px;
+        display: block;
+        margin: 0 auto;
+      }
+
+      .paste-zone .clear-paste {
+        margin-top: 6px;
+        background: #3a1e1e;
+        color: #ff8a8a;
+        border: none;
+        border-radius: 4px;
+        padding: 4px 10px;
+        font-size: 11px;
+        cursor: pointer;
+      }
     </style>
   </head>
   <body>
