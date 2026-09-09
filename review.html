@@ -525,14 +525,50 @@
             <input type="text" class="edit-location" value="${row.location.replace(/"/g, "&quot;")}">
             <label>Replacement Drive link or ID (only if the image won't load)</label>
             <input type="text" class="edit-fileid" placeholder="Paste a working Drive link or file ID">
-            <label>...or upload a screenshot/photo directly</label>
+            <label>...or upload / paste a screenshot directly</label>
             <input type="file" class="edit-upload" accept="image/*">
+            <div class="paste-zone" tabindex="0">Click here, then paste an image (Ctrl+V)</div>
             <div class="edit-buttons">
               <button class="edit-save-btn">Save</button>
               <button class="edit-cancel-btn">Cancel</button>
             </div>
           `;
           card.appendChild(editPanel);
+
+          const pasteZone = editPanel.querySelector(".paste-zone");
+          let pastedFile = null; // holds a pasted image (File/Blob), takes priority if set
+
+          function showPastePreview(file) {
+            pastedFile = file;
+            const url = URL.createObjectURL(file);
+            pasteZone.classList.add("has-image");
+            pasteZone.innerHTML = `
+              <img src="${url}" alt="Pasted preview">
+              <button type="button" class="clear-paste">Clear pasted image</button>
+            `;
+            pasteZone.querySelector(".clear-paste").onclick = (ev) => {
+              ev.stopPropagation();
+              pastedFile = null;
+              pasteZone.classList.remove("has-image");
+              pasteZone.innerHTML = "Click here, then paste an image (Ctrl+V)";
+              pasteZone.tabIndex = 0;
+            };
+          }
+
+          pasteZone.addEventListener("paste", (ev) => {
+            const items = ev.clipboardData && ev.clipboardData.items;
+            if (!items) return;
+            for (const item of items) {
+              if (item.type && item.type.startsWith("image/")) {
+                const file = item.getAsFile();
+                if (file) {
+                  showPastePreview(file);
+                  ev.preventDefault();
+                  break;
+                }
+              }
+            }
+          });
 
           editBtn.onclick = () => {
             editPanel.classList.toggle("open");
@@ -546,13 +582,14 @@
             const newLocation = editPanel.querySelector(".edit-location").value.trim();
             const rawFileIdInput = editPanel.querySelector(".edit-fileid").value.trim();
             const uploadInput = editPanel.querySelector(".edit-upload");
-            const uploadedFile = uploadInput.files[0];
+            const pickedFile = uploadInput.files[0];
 
-            if (uploadedFile) {
-              // Screenshot/photo upload path
-              await uploadReplacementImage(row.fileId, newLocation, uploadedFile, editPanel);
+            // Priority: pasted image > uploaded file > pasted Drive link/ID
+            const imageFile = pastedFile || pickedFile;
+
+            if (imageFile) {
+              await uploadReplacementImage(row.fileId, newLocation, imageFile, editPanel);
             } else {
-              // Link/ID path (existing behavior)
               let newCorrectedFileId = "";
               if (rawFileIdInput) {
                 const extracted = extractFileIds(rawFileIdInput);
