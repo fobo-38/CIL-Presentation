@@ -163,13 +163,15 @@
       // ===== CONFIGURATION =====
       const csvUrl =
         "https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?output=csv";
-      const appsScriptUrl = "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
+      const decisionsCsvUrl =
+        "https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?gid=295590902&single=true&output=csv";
+      const appsScriptUrl =
+        "https://script.google.com/macros/s/AKfycbwNuQxZZE9-Qwk9H_g19Nn-mD59AxYrGbH67q-kP06HLCY-bs0B5NevIjZTX4ntHiPWhw/exec";
 
       const timestampColumn = 0; // Column A
       const imageColumn = 1; // Column B
       const locationColumn = 2; // Column C
       const nameColumn = 4; // Column E
-      const approvedColumn = 5; // Column F
       // ==========================
 
       let allRows = [];
@@ -267,9 +269,10 @@
       async function loadSubmissions() {
         statusEl.textContent = "Loading...";
         try {
+          const bust = "&_=" + Date.now();
           const [mainRes, decisionsRes] = await Promise.all([
-            fetch(csvUrl + "&_=" + Date.now(), { cache: "no-store" }),
-            fetch(decisionsCsvUrl + "&_=" + Date.now(), { cache: "no-store" }),
+            fetch(csvUrl + bust, { cache: "no-store" }),
+            fetch(decisionsCsvUrl + bust, { cache: "no-store" }),
           ]);
           const mainText = await mainRes.text();
           const decisionsText = await decisionsRes.text();
