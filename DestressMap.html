@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title> Destress Map</title>
+  <title>Destress Map</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
   <style>
@@ -13,11 +13,11 @@
       --cream: #f5f0e8;
       --warm-dark: #2c2c27;
       --muted: #8a8578;
-      --accent: #c9956a;
+      --sponsor-blue: #4a90c4;
     }
-
+ 
     * { margin: 0; padding: 0; box-sizing: border-box; }
-
+ 
     body {
       font-family: 'DM Sans', sans-serif;
       background: var(--cream);
@@ -25,9 +25,9 @@
       height: 100vh;
       display: flex;
       flex-direction: column;
-      overflow: hidden;
+      overflow: hidden
     }
-
+ 
     header {
       padding: 18px 30px 14px;
       background: var(--warm-dark);
@@ -37,21 +37,21 @@
       z-index: 1000;
       flex-shrink: 0;
     }
-
+ 
     header h1 {
       font-family: 'Playfair Display', serif;
       font-size: 1.5rem;
       color: var(--cream);
       letter-spacing: 0.01em;
     }
-
+ 
     header p {
       font-size: 0.8rem;
       color: var(--sage-light);
       font-weight: 300;
       letter-spacing: 0.05em;
     }
-
+ 
     .badge {
       margin-left: auto;
       background: var(--sage);
@@ -62,122 +62,57 @@
       font-weight: 500;
       letter-spacing: 0.03em;
     }
-
-    #map {
-      flex: 1;
-      width: 100%;
-    }
-
-    /* Setup panel */
-    #setup-panel {
+ 
+    #map { flex: 1; width: 100%; }
+ 
+    /* Legend */
+    #legend {
       position: absolute;
-      top: 70px;
+      top: 80px;
       right: 16px;
-      width: 320px;
       background: white;
-      border-radius: 12px;
-      box-shadow: 0 4px 24px rgba(0,0,0,0.13);
+      border-radius: 10px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.13);
+      padding: 12px 16px;
       z-index: 1000;
-      overflow: hidden;
       border: 1px solid #e8e2d9;
+      min-width: 160px;
     }
-
-    .panel-header {
-      background: var(--warm-dark);
-      color: var(--cream);
-      padding: 14px 18px;
+ 
+    #legend h3 {
       font-family: 'Playfair Display', serif;
-      font-size: 0.95rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .panel-header button {
-      background: none;
-      border: none;
-      color: var(--sage-light);
-      cursor: pointer;
-      font-size: 1.1rem;
-      line-height: 1;
-    }
-
-    .panel-body {
-      padding: 16px 18px;
-    }
-
-    .field-group {
-      margin-bottom: 14px;
-    }
-
-    .field-group label {
-      display: block;
-      font-size: 0.72rem;
-      font-weight: 500;
+      font-size: 0.8rem;
       color: var(--muted);
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      margin-bottom: 5px;
+      margin-bottom: 10px;
     }
-
-    .field-group input {
-      width: 100%;
-      padding: 8px 11px;
-      border: 1.5px solid #e0d9cf;
-      border-radius: 7px;
-      font-family: 'DM Sans', sans-serif;
-      font-size: 0.85rem;
+ 
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 0.82rem;
       color: var(--warm-dark);
-      background: var(--cream);
-      outline: none;
-      transition: border-color 0.2s;
     }
-
-    .field-group input:focus {
-      border-color: var(--sage);
+ 
+    .legend-item:last-child { margin-bottom: 0; }
+ 
+    .legend-pin {
+      width: 18px;
+      height: 18px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      border: 2px solid white;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      flex-shrink: 0;
     }
-
-    .field-group small {
-      display: block;
-      margin-top: 4px;
-      font-size: 0.72rem;
-      color: var(--muted);
-    }
-
-    .btn-primary {
-      width: 100%;
-      background: var(--sage);
-      color: white;
-      border: none;
-      padding: 10px;
-      border-radius: 8px;
-      font-family: 'DM Sans', sans-serif;
-      font-weight: 500;
-      font-size: 0.875rem;
-      cursor: pointer;
-      transition: background 0.2s;
-      letter-spacing: 0.02em;
-    }
-
-    .btn-primary:hover { background: #69907d; }
-
-    .btn-secondary {
-      width: 100%;
-      background: none;
-      color: var(--muted);
-      border: 1.5px solid #e0d9cf;
-      padding: 8px;
-      border-radius: 8px;
-      font-family: 'DM Sans', sans-serif;
-      font-size: 0.8rem;
-      cursor: pointer;
-      margin-top: 8px;
-      transition: all 0.2s;
-    }
-
-    .btn-secondary:hover { border-color: var(--sage); color: var(--sage); }
-
-    /* Hover tooltip */
+ 
+    .legend-pin.green { background: var(--sage); }
+    .legend-pin.blue  { background: var(--sponsor-blue); }
+ 
+    /* Tooltip */
     .spot-tooltip {
       background: white !important;
       border: none !important;
@@ -186,10 +121,11 @@
       padding: 0 !important;
       width: 220px;
       overflow: hidden;
+      pointer-events: none;
     }
-
+ 
     .spot-tooltip::before { display: none !important; }
-
+ 
     .tooltip-img {
       width: 100%;
       height: 130px;
@@ -197,7 +133,7 @@
       display: block;
       background: #e8e2d9;
     }
-
+ 
     .tooltip-img-placeholder {
       width: 100%;
       height: 130px;
@@ -207,28 +143,38 @@
       justify-content: center;
       font-size: 2.5rem;
     }
-
-    .tooltip-body {
-      padding: 12px 14px;
+ 
+    .tooltip-img-placeholder.blue-ph {
+      background: linear-gradient(135deg, #a8cce0, #4a90c4);
     }
-
+ 
+    .tooltip-body { padding: 12px 14px; }
+ 
     .tooltip-name {
       font-family: 'Playfair Display', serif;
       font-size: 0.95rem;
       color: var(--warm-dark);
       margin-bottom: 4px;
     }
-
-    .tooltip-address {
-      font-size: 0.75rem;
-      color: var(--muted);
+ 
+    .tooltip-address { font-size: 0.75rem; color: var(--muted); }
+ 
+    .sponsor-tag {
+      display: inline-block;
+      font-size: 0.65rem;
+      background: #e8f2fa;
+      color: var(--sponsor-blue);
+      border-radius: 20px;
+      padding: 2px 8px;
+      margin-top: 4px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
     }
-
-    /* Custom marker */
+ 
+    /* Markers */
     .calm-marker {
       width: 32px;
       height: 32px;
-      background: var(--sage);
       border-radius: 50% 50% 50% 0;
       transform: rotate(-45deg);
       border: 3px solid white;
@@ -236,11 +182,11 @@
       cursor: pointer;
       transition: transform 0.15s;
     }
-
-    .calm-marker:hover {
-      transform: rotate(-45deg) scale(1.15);
-    }
-
+ 
+    .calm-marker.green { background: var(--sage); }
+    .calm-marker.blue  { background: var(--sponsor-blue); }
+    .calm-marker:hover { transform: rotate(-45deg) scale(1.15); }
+ 
     .calm-marker-inner {
       width: 10px;
       height: 10px;
@@ -251,8 +197,8 @@
       left: 50%;
       transform: translate(-50%, -50%);
     }
-
-    /* Status bar */
+ 
+    
     #status-bar {
       position: absolute;
       bottom: 16px;
@@ -267,134 +213,360 @@
       display: none;
       box-shadow: 0 4px 16px rgba(0,0,0,0.2);
     }
-
+ 
     #status-bar.visible { display: block; }
-
-    /* Demo toggle */
-    #demo-toggle {
-      position: absolute;
-      bottom: 16px;
-      left: 16px;
-      z-index: 999;
+ 
+    
+    #lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.88);
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      cursor: zoom-out;
     }
-
-    #demo-toggle button {
-      background: var(--accent);
-      color: white;
-      border: none;
-      padding: 8px 16px;
-      border-radius: 20px;
-      font-family: 'DM Sans', sans-serif;
+ 
+    #lightbox.open {
+      display: flex;
+      animation: lb-fade 0.2s ease;
+    }
+ 
+    @keyframes lb-fade { from { opacity: 0; } to { opacity: 1; } }
+ 
+    #lightbox-inner {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: default;
+      animation: lb-scale 0.2s ease;
+    }
+ 
+    @keyframes lb-scale { from { transform: scale(0.93); } to { transform: scale(1); } }
+ 
+    #lightbox-img {
+      display: block;
+      max-width: 92vw;
+      max-height: 82vh;
+      border-radius: 12px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+      object-fit: contain;
+    }
+ 
+    #lightbox-placeholder {
+      width: 340px;
+      height: 240px;
+      border-radius: 12px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 4rem;
+    }
+ 
+    #lightbox-placeholder.green { background: linear-gradient(135deg, #b5cdb7, #7a9e7e); }
+    #lightbox-placeholder.blue  { background: linear-gradient(135deg, #a8cce0, #4a90c4); }
+ 
+    #lightbox-caption {
+      margin-top: 14px;
+      text-align: center;
+      color: rgba(255,255,255,0.9);
+      font-size: 1rem;
+      font-family: 'Playfair Display', serif;
+    }
+ 
+    #lightbox-address {
+      margin-top: 4px;
+      text-align: center;
+      color: rgba(255,255,255,0.5);
       font-size: 0.78rem;
-      cursor: pointer;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-      font-weight: 500;
     }
-
+ 
+    #lightbox-sponsor-tag {
+      margin-top: 6px;
+      display: none;
+      font-size: 0.72rem;
+      background: rgba(74,144,196,0.3);
+      color: #a8cce0;
+      border-radius: 20px;
+      padding: 3px 12px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+    }
+ 
+    #lightbox-close {
+      position: absolute;
+      top: -16px;
+      right: -16px;
+      width: 34px;
+      height: 34px;
+      background: white;
+      border: none;
+      border-radius: 50%;
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--warm-dark);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.35);
+      z-index: 1;
+    }
+ 
+    #lightbox-close:hover { background: var(--cream); }
+ 
     .leaflet-container { font-family: 'DM Sans', sans-serif; }
   </style>
 </head>
 <body>
-
+ 
 <header>
-  <h1> Destress Map </h1>
-  <p>Places to destress </p>
+  <h1>Destress Map</h1>
+  <p>Places to destress</p>
   <span class="badge" id="count-badge">0 spots</span>
 </header>
-
+ 
 <div id="map"></div>
-
-
-
+ 
+<!-- Legend -->
+<div id="legend">
+  <h3>Legend</h3>
+  <div class="legend-item">
+    <div class="legend-pin green"></div>
+    <span>Destress Spot</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-pin blue"></div>
+    <span>Sponsors</span>
+  </div>
+</div>
+ 
+<!-- Lightbox -->
+<div id="lightbox">
+  <div id="lightbox-inner">
+    <button id="lightbox-close" aria-label="Close">✕</button>
+    <img id="lightbox-img" src="" alt="" />
+    <div id="lightbox-placeholder"></div>
+    <div id="lightbox-caption"></div>
+    <div id="lightbox-sponsor-tag">⭐ Sponsored</div>
+  </div>
+</div>
+ 
 <div id="status-bar"></div>
-
+ 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-  // Initialize map centered on Lexington, KY
-  const map = L.map('map', {
-    center: [38.0406, -84.5037],
-    zoom: 13,
-    zoomControl: true
-  });
-
-  // Soft, muted tile layer
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-    attribution: '© OpenStreetMap contributors © CARTO',
-    maxZoom: 19
-  }).addTo(map);
-
+  // Lightbox
+  const lightbox         = document.getElementById('lightbox');
+  const lightboxImg      = document.getElementById('lightbox-img');
+  const lightboxPh       = document.getElementById('lightbox-placeholder');
+  const lightboxCap      = document.getElementById('lightbox-caption');
+  const lightboxSponTag  = document.getElementById('lightbox-sponsor-tag');
+  const lightboxClose    = document.getElementById('lightbox-close');
+ 
+  function openLightbox(photoUrl, name, address, isSponsored) {
+    lightboxCap.textContent  = name;
+    lightboxSponTag.style.display = isSponsored ? 'inline-block' : 'none';
+ 
+    if (photoUrl) {
+      lightboxImg.src = photoUrl;
+      lightboxImg.style.display = 'block';
+      lightboxPh.style.display  = 'none';
+    } else {
+      lightboxImg.style.display = 'none';
+      lightboxPh.className = isSponsored ? 'blue' : 'green';
+      lightboxPh.style.display  = 'flex';
+    }
+ 
+    lightbox.classList.add('open');
+  }
+ 
+  function closeLightbox() {
+    lightbox.classList.remove('open');
+    lightboxImg.src = '';
+  }
+ 
+  lightbox.addEventListener('click', (e) => { if (e.target === lightbox) closeLightbox(); });
+  lightboxClose.addEventListener('click', closeLightbox);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
+ 
+  // Map
+  const map = L.map('map', { center: [38.0406, -84.5037], zoom: 13, zoomControl: true });
+ 
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap contributors',
+  maxZoom: 19
+}).addTo(map);
+ 
   let markers = [];
   let markerCount = 0;
-
-  function createIcon() {
+ 
+  function createIcon(isSponsored) {
+    const colorClass = isSponsored ? 'blue' : 'green';
     return L.divIcon({
       className: '',
-      html: `<div class="calm-marker"><div class="calm-marker-inner"></div></div>`,
+      html: `<div class="calm-marker ${colorClass}"><div class="calm-marker-inner"></div></div>`,
       iconSize: [32, 32],
       iconAnchor: [10, 32],
       tooltipAnchor: [16, -20]
     });
   }
-
-  function addSpot(name, lat, lng, photoUrl, address) {
-    const marker = L.marker([lat, lng], { icon: createIcon() }).addTo(map);
-
+ 
+  function addSpot(name, lat, lng, photoUrl, address, isSponsored = false) {
+    const marker = L.marker([lat, lng], { icon: createIcon(isSponsored) }).addTo(map);
+ 
+    const phClass = isSponsored ? 'blue-ph' : '';
     const imgHtml = photoUrl
-      ? `<img class="tooltip-img" src="${photoUrl}" alt="${name}" onerror="this.parentNode.innerHTML='<div class=\\'tooltip-img-placeholder\\'>🌿</div>'">`
-      : `<div class="tooltip-img-placeholder">🌿</div>`;
-
-    const tooltipContent = `
+      ? `<img class="tooltip-img" src="${photoUrl}" alt="${name}"
+           onerror="this.parentNode.innerHTML='<div class=\\'tooltip-img-placeholder ${phClass}\\'></div>'">`
+      : `<div class="tooltip-img-placeholder ${phClass}"></div>`;
+ 
+    marker.bindTooltip(`
       <div>
         ${imgHtml}
         <div class="tooltip-body">
           <div class="tooltip-name">${name}</div>
           ${address ? `<div class="tooltip-address">📍 ${address}</div>` : ''}
+          ${isSponsored ? `<span class="sponsor-tag">⭐ Sponsored</span>` : ''}
         </div>
-      </div>`;
-
-    marker.bindTooltip(tooltipContent, {
+      </div>`, {
       className: 'spot-tooltip',
       direction: 'top',
       offset: [0, -10],
       sticky: false
     });
-
+ 
+    marker.on('click', () => openLightbox(photoUrl, name, address, isSponsored));
+ 
     markers.push(marker);
     markerCount++;
     document.getElementById('count-badge').textContent = `${markerCount} spot${markerCount !== 1 ? 's' : ''}`;
   }
-
+ 
+  // Call this to manually add a sponsored spot
+  async function addSponsoredSpot(name, address, photoUrl = '') {
+    const coords = await geocode(address);
+    if (coords) addSpot(name, coords.lat, coords.lng, photoUrl, address, true);
+  }
+ 
   function clearMarkers() {
     markers.forEach(m => map.removeLayer(m));
     markers = [];
     markerCount = 0;
     document.getElementById('count-badge').textContent = '0 spots';
   }
-
+ 
   function showStatus(msg, duration = 3000) {
     const bar = document.getElementById('status-bar');
     bar.textContent = msg;
     bar.classList.add('visible');
     if (duration) setTimeout(() => bar.classList.remove('visible'), duration);
   }
-
-
-  // ── Hardcoded CSV from Google Sheet ────────────────────────────
-  const CSV_URL      = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQYsUaTSogIPWWxMMdiAAT1DUfX2cL88YowhQlJv_iC3INFqypSlyExfmYnrm369cXOWcVr22QA67DV/pub?output=csv";
-  const LOCATION_COL = 5; // Column F (A=0 B=1 C=2 D=3 E=4 F=5)
-  const PHOTO_COL    = 3; // Column D
-
-  function driveToDirectUrl(url) {
-    if (!url) return '';
-    // Handle /d/ format
-    const matchD = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
-    if (matchD) return `https://drive.google.com/thumbnail?id=${matchD[1]}&sz=w400`;
-    // Handle open?id= format
-    const matchId = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-    if (matchId) return `https://drive.google.com/thumbnail?id=${matchId[1]}&sz=w400`;
-    return url;
+ 
+  // ── AUTOMATIC GEOCODE CACHE (browser-based, no manual work) ──
+  // Once a location is looked up, it's saved in this browser's storage
+  // and never geocoded again on this device — automatically, no copy-pasting.
+ 
+  function getCache() {
+    try {
+      return JSON.parse(localStorage.getItem('geocodeCache') || '{}');
+    } catch (e) {
+      return {};
+    }
+  }
+ 
+  function saveToCache(address, coords) {
+    const cache = getCache();
+    cache[address] = coords;
+    localStorage.setItem('geocodeCache', JSON.stringify(cache));
   }
 
+  // ── MANUAL KEYWORD OVERRIDES ──────────────────────────────
+  // Instead of matching the FULL exact text (which breaks the moment
+  // someone phrases it slightly differently), this checks whether the
+  // location text CONTAINS a known keyword/nickname, and if so, searches
+  // a real address instead. This keeps working even as new, differently
+  // worded responses come in, as long as they mention the same keyword.
+  const KEYWORD_OVERRIDES = [
+    { keywords: ['chevy chase'],              address: 'Chevy Chase, Lexington, KY' },
+    { keywords: ['Internet. West Sixth Brewery'],               address: '501 W 6th St, Lexington, KY 40508' },
+    { keywords: ['salt cave'],                address: '309 N Ashland Ave, Lexington, KY 40502' },
+    { keywords: ['south campus uky', 'south campus','campus'], address: 'University of Kentucky, Lexington, KY' },
+    { keywords: ['community innovation lab','cil','CIL'], address: '641 Maxwelton Court, Lexington, KY' },
+    { keywords: ['henry clay estate', 'ashland'], address: '120 Sycamore Rd, Lexington, KY 40502' },
+    { keywords: ['woodland glen'],            address: '703 Sports Center Drive, Lexington, KY 40506' },
+    { keywords: ['harrods hill'],             address: '3308 Ridgecane Rd, Lexington, KY 40513' },
+    { keywords: ['arboretum', 'botanical garden'], address: '500 Alumni Drive, Lexington, KY 40503' },
+    { keywords: ['raven run'],                address: '3885 Raven Run Way, Lexington, KY 40515' },
+    { keywords: ['mirror twin'],              address: '725 National Ave, Lexington, KY 40502' },
+    { keywords: ['bharatiya', 'hindu temple'],address: '3050 N Cleveland Rd, Lexington, KY 40516' },
+    { keywords: ['willy t'],                  address: '401 Hilltop Avenue, Lexington, KY 40506' },
+  ];
+ 
+  // Strips common generic filler phrases that don't help — and often hurt —
+  // a geocoding search, so future responses with similar wording (even if
+  // not identical) have a better chance of matching on their own.
+  function cleanLocationText(text) {
+    return text
+      .replace(/^(walking (throughout|around|through)|inside and outside( of)?|inside|outside)\s+/i, '')
+      .replace(/^internet\.?\s*/i, '')
+      .replace(/\bneighborhoods?\b/gi, '')
+      .trim();
+  }
+ 
+  function findKeywordOverride(address) {
+    const lower = address.toLowerCase();
+    const match = KEYWORD_OVERRIDES.find(entry =>
+      entry.keywords.some(keyword => lower.includes(keyword))
+    );
+    return match ? match.address : null;
+  }
+ 
+  async function geocode(address) {
+    // 1. Check this browser's saved cache first — instant, no network call.
+    const cache = getCache();
+    if (cache[address]) return cache[address];
+ 
+    // 2. Check for a known keyword (e.g. "willy t", "arboretum") — catches
+    // future responses with different wording, not just exact past matches.
+    const keywordAddress = findKeywordOverride(address);
+ 
+    // 3. Otherwise, clean up generic filler words and geocode what's left.
+    const searchText = keywordAddress || (cleanLocationText(address) + ', Lexington, KY');
+    const query = encodeURIComponent(searchText);
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${query}`;
+ 
+    try {
+      const res  = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+      const data = await res.json();
+      if (data && data.length > 0) {
+        const coords = { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+        saveToCache(address, coords); // remembered automatically for next time
+        return coords;
+      } else {
+        console.warn('No geocode match found for:', address);
+      }
+    } catch (e) {
+      console.error('Geocode error for', address, e);
+    }
+    return null;
+  }
+ 
+  // CSV
+  const CSV_URL      = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?output=csv";
+  const LOCATION_COL = 2;
+  const PHOTO_COL    = 1;
+ 
+  function driveToDirectUrl(url) {
+    if (!url) return '';
+    const matchD  = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+    if (matchD)  return `https://drive.google.com/thumbnail?id=${matchD[1]}&sz=w800`;
+    const matchId = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (matchId) return `https://drive.google.com/thumbnail?id=${matchId[1]}&sz=w800`;
+    return url;
+  }
+ 
   function parseCSV(text) {
     const rows = [];
     const lines = text.split('\n');
@@ -412,54 +584,68 @@
     }
     return rows;
   }
-
-  async function geocode(address) {
-    const query = encodeURIComponent(address + ', Lexington, KY');
-    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${query}&limit=1`;
-    try {
-      const res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
-      const data = await res.json();
-      if (data.length > 0) return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
-    } catch(e) {}
-    return null;
-  }
-
+ 
   async function loadCSV() {
     showStatus('Loading your spots...', 0);
     try {
-      const res = await fetch(CSV_URL);
+      const res  = await fetch(CSV_URL);
       const text = await res.text();
       const rows = parseCSV(text);
       clearMarkers();
       let loaded = 0;
-
+      const failedLocations = [];
+ 
       for (let i = 1; i < rows.length; i++) {
-        const row = rows[i];
-        const location = row[LOCATION_COL] || '';
-        const photo    = row[PHOTO_COL]    || '';
-        if (!location) continue;
-
-        showStatus(`Finding spot ${i} of ${rows.length - 1}...`, 0);
-        const coords = await geocode(location);
-        if (coords) {
-          addSpot(location, coords.lat, coords.lng, driveToDirectUrl(photo), location);
-          loaded++;
-        }
-        await new Promise(r => setTimeout(r, 350));
-      }
-
+  const row         = rows[i];
+  const locationRaw = row[LOCATION_COL] || '';
+  const photoRaw    = row[PHOTO_COL]    || '';
+  if (!locationRaw) continue;
+ 
+  // Split "Kroger Field, Keeneland, Waveland Museum" into separate spots
+  const locations = locationRaw.split(',').map(s => s.trim()).filter(Boolean);
+ 
+  // Split the comma-joined photo URLs into an array, use one photo per location if possible
+  const photos = photoRaw.split(',').map(s => s.trim()).filter(Boolean);
+ 
+  for (let j = 0; j < locations.length; j++) {
+    const location = locations[j];
+    const photo    = photos[j] || photos[0] || ''; // fall back to first photo if not enough
+ 
+    showStatus(`Finding spot ${i} of ${rows.length - 1}...`, 0);
+    const coords = await geocode(location);
+    if (coords) {
+      addSpot(location, coords.lat, coords.lng, driveToDirectUrl(photo), location, false);
+      loaded++;
+    } else {
+      failedLocations.push(location);
+    }
+    await new Promise(r => setTimeout(r, 1000));
+  }
+}
+ 
+      // ── ADD YOUR SPONSORED SPOTS BELOW ─────────────────────
+      await addSponsoredSpot('Pam Miller', '141 E Main St, Lexington, KY 40507', 'https://lh3.googleusercontent.com/gps-cs-s/AHVAwer8QPRbxIBsflLhw-2tpfecH4-pTx9TflUydNdNWGhmWyr4lMwT_gU64n4HANTR1n9-dMAbz4PH3Zes9Zp3B0Vg4psQkR-RpnLJq9dzFWZd5ykabSuAeC452Lw9C_ulOy3KxK4=s1360-w1360-h1020-rw');
+      await addSponsoredSpot('7 brew', '2895 Richmond Rd', 'https://www.newarkadvocate.com/gcdn/authoring/authoring-images/2024/11/01/PNEW/75997652007-7-brew.jpg?crop=2265,3017,x764,y0');
+      // ───────────────────────────────────────────────────────
+ 
       if (loaded === 0) {
-        showStatus('No spots found yet - waiting for responses!');
+        showStatus('No spots found yet');
       } else {
         showStatus(`${loaded} spot${loaded !== 1 ? 's' : ''} loaded!`);
       }
+ 
+      if (failedLocations.length > 0) {
+        console.warn(`${failedLocations.length} location(s) could not be geocoded:`, failedLocations);
+      }
     } catch(e) {
-      showStatus('Could not load data. Check your internet connection.');
+      showStatus('Could not load data.');
       console.error(e);
     }
   }
-
+ 
   loadCSV();
 </script>
 </body>
+</html>
+ 
 </html>
