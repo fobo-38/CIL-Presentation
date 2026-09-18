@@ -244,7 +244,7 @@
         margin-top: 0;
       }
 
-      .edit-panel input {
+      .edit-panel input[type="text"] {
         width: 100%;
         padding: 8px 10px;
         background: #0f0f1e;
@@ -290,29 +290,83 @@
         color: #64b4ff;
       }
 
-      .paste-zone.has-image {
-        border-color: #2ecc71;
-        border-style: solid;
-        padding: 8px;
-      }
-
-      .paste-zone img {
-        max-width: 100%;
-        max-height: 120px;
-        border-radius: 4px;
-        display: block;
-        margin: 0 auto;
-      }
-
-      .paste-zone .clear-paste {
+      /* Unified image editing zone: shows the staged image + rotate controls */
+      .image-stage {
         margin-top: 6px;
-        background: #3a1e1e;
-        color: #ff8a8a;
-        border: none;
-        border-radius: 4px;
-        padding: 4px 10px;
-        font-size: 11px;
+        border: 1px solid #333;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #0a0a14;
+      }
+
+      .image-stage-preview {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 140px;
+        max-height: 220px;
+        overflow: hidden;
+        background: #000;
+      }
+
+      .image-stage-preview img {
+        max-width: 100%;
+        max-height: 220px;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+        display: block;
+      }
+
+      .image-stage-empty {
+        color: #666;
+        font-size: 12px;
+        text-align: center;
+        padding: 20px 10px;
+      }
+
+      .image-stage-controls {
+        display: flex;
+        gap: 6px;
+        padding: 8px;
+        background: #16162a;
+        border-top: 1px solid #333;
+        flex-wrap: wrap;
+      }
+
+      .image-stage-controls button {
+        flex: 1;
+        min-width: 80px;
+        padding: 7px 8px;
+        font-size: 12px;
+        background: #2a2a40;
+        color: #ccc;
+      }
+
+      .image-stage-controls button.disabled-look {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      .stage-source-row {
+        display: flex;
+        gap: 6px;
+        margin-top: 8px;
+      }
+
+      .stage-source-row button,
+      .stage-source-row label.file-btn {
+        flex: 1;
+        padding: 8px;
+        font-size: 12px;
+        background: #2a2a40;
+        color: #ccc;
+        text-align: center;
         cursor: pointer;
+      }
+
+      .stage-source-row input[type="file"] {
+        display: none;
       }
     </style>
   </head>
@@ -331,7 +385,7 @@
     <div class="empty-state" id="empty-state" style="display: none">No submissions to show.</div>
 
     <script>
-// ===== CONFIGURATION =====
+      // ===== CONFIGURATION =====
       const liveDataUrl =
         "https://script.google.com/macros/s/AKfycbwNuQxZZE9-Qwk9H_g19Nn-mD59AxYrGbH67q-kP06HLCY-bs0B5NevIjZTX4ntHiPWhw/exec";
       const appsScriptUrl =
