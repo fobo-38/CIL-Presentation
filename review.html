@@ -636,9 +636,6 @@
             <label>Location</label>
             <input type="text" class="edit-location" value="${row.location.replace(/"/g, "&quot;")}">
 
-            <label>Replacement Drive link or ID (only if the image won't load)</label>
-            <input type="text" class="edit-fileid" placeholder="Paste a working Drive link or file ID">
-
             <label>Or edit the image directly (upload, paste, and/or rotate)</label>
             <div class="image-stage">
               <div class="image-stage-preview">
@@ -764,7 +761,6 @@
 
           editPanel.querySelector(".edit-save-btn").onclick = async () => {
             const newLocation = editPanel.querySelector(".edit-location").value.trim();
-            const rawFileIdInput = editPanel.querySelector(".edit-fileid").value.trim();
 
             // Only re-upload an image if the user actually staged one AND
             // either it's a brand new upload/paste, or they rotated the current image
@@ -775,12 +771,10 @@
               const finalBlob = rotationDeg === 0 ? workingBlob : await rotateImageBlob(workingBlob, rotationDeg);
               await uploadReplacementImage(row.fileId, newLocation, finalBlob, editPanel);
             } else {
-              let newCorrectedFileId = "";
-              if (rawFileIdInput) {
-                const extracted = extractFileIds(rawFileIdInput);
-                newCorrectedFileId = extracted.length > 0 ? extracted[0] : rawFileIdInput;
-              }
-              await saveOverride(row.fileId, newLocation, newCorrectedFileId, editPanel);
+              // Preserve any existing replacement image - only the location is changing here
+              const existingOverride = overridesMap[row.fileId];
+              const existingCorrectedId = existingOverride ? existingOverride.correctedFileId : "";
+              await saveOverride(row.fileId, newLocation, existingCorrectedId, editPanel);
             }
           };
 
