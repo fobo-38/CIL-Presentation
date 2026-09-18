@@ -556,6 +556,48 @@
   maxZoom: 19
 }).addTo(map);
 
+  // ── SHARED GEOCODE CACHE (Firestore) ──────────────────────────
+  // Once ANY visitor's browser successfully geocodes a location, the
+  // result is saved here so EVERY future page load — for everyone —
+  // can skip re-geocoding it. Only brand-new, never-seen-before
+  // locations actually need a fresh lookup.
+
+  async function getSharedGeocodeCache() {
+    try {
+      const snapshot = await db.collection('geocodedSpots').get();
+      const cache = {};
+      snapshot.forEach(doc => { cache[doc.id] = doc.data(); });
+      return cache;
+    } catch (e) {
+      console.error('Could not load shared geocode cache:', e);
+      return {};
+    }
+  }
+
+  async function saveToSharedGeocodeCache(name, coords) {
+    try {
+      const safeId = encodeURIComponent(name).slice(0, 1500);
+      await db.collection('geocodedSpots').doc(safeId).set(coords);
+    } catch (e) {
+      console.error('Could not save to shared geocode cache:', e);
+    }
+  }
+
+  let sharedGeocodeCache = {};
+
+  // Looks up coordinates for a location: shared cache first (instant),
+  // then falls back to a live geocode only if nobody has ever found it before.
+  async function getCoords(address) {
+    if (sharedGeocodeCache[address]) return sharedGeocodeCache[address];
+
+    const coords = await geocode(address);
+    if (coords) {
+      sharedGeocodeCache[address] = coords;
+      await saveToSharedGeocodeCache(address, coords);
+    }
+    return coords;
+  }
+
   let markers = [];
   let markerCount = 0;
   let editMode = false;
@@ -660,7 +702,7 @@
     addSaveBtn.textContent = 'Finding it...';
     addSaveBtn.disabled = true;
 
-    const coords = await geocode(name);
+    const coords = await getCoords(name);
 
     if (coords) {
       saveCustomSpot(name, coords.lat, coords.lng, photo, isSponsored);
@@ -689,7 +731,7 @@
     const phClass = isSponsored ? 'blue-ph' : '';
     const imgHtml = photoUrl
       ? `<img class="tooltip-img" src="${photoUrl}" alt="${name}"
-           onerror="this.parentNode.innerHTML='<div class=\\'tooltip-img-placeholder ${phClass}\\'></div>'">`
+           onerror="this.outerHTML='<div class=\\'tooltip-img-placeholder ${phClass}\\'></div>'">`
       : `<div class="tooltip-img-placeholder ${phClass}"></div>`;
 
     marker.bindTooltip(`
@@ -724,7 +766,7 @@
 
   // Call this to manually add a sponsored spot
   async function addSponsoredSpot(name, address, photoUrl = '') {
-    const coords = await geocode(address);
+    const coords = await getCoords(address);
     if (coords) addSpot(name, coords.lat, coords.lng, photoUrl, address, true);
   }
 
@@ -780,8 +822,6 @@
     { keywords: ['mirror twin'],              address: '725 National Ave, Lexington, KY 40502' },
     { keywords: ['bharatiya', 'hindu temple'],address: '3050 N Cleveland Rd, Lexington, KY 40516' },
     { keywords: ['willy t'],                  address: '401 Hilltop Avenue, Lexington, KY 40506' },
-    { keywords: ['Omakase', 'omakase'],                  address: '848 E High St, Lexington, KY 40502'}
-    
   ];
 
   // Strips common generic filler phrases that don't help — and often hurt —
@@ -833,95 +873,152 @@
     return null;
   }
 
-  // CSV
-  const CSV_URL      = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSCZj4gI8TdgYzLvrsbdWEp6S_LbRwkw6hD6kT11CS7D3NIwmA2qGmFkZLoR8h8j-fT5U0nv_ScAieb/pub?output=csv";
+  // ── LIVE DATA (shared with review.html's approve/deny/edit tool) ──
+  // Instead of the plain published CSV, this pulls from the same Apps
+  // Script endpoint the review tool uses — so the map automatically
+  // respects approved/denied photos and any location or image corrections
+  // saved there.
+  const liveDataUrl = "https://script.google.com/macros/s/AKfycbwNuQxZZE9-Qwk9H_g19Nn-mD59AxYrGbH67q-kP06HLCY-bs0B5NevIjZTX4ntHiPWhw/exec";
   const LOCATION_COL = 2;
   const PHOTO_COL    = 1;
 
-  function driveToDirectUrl(url) {
-    if (!url) return '';
-    const matchD  = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
-    if (matchD)  return `https://drive.google.com/thumbnail?id=${matchD[1]}&sz=w800`;
-    const matchId = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-    if (matchId) return `https://drive.google.com/thumbnail?id=${matchId[1]}&sz=w800`;
-    return url;
+  // Same file-ID / location-splitting logic as review.html, so a row like
+  // "Kroger Field, Keeneland, Waveland Museum" with 3 photo links matches up correctly.
+  function extractFileIds(cellText) {
+    if (!cellText) return [];
+    const pieces = cellText.split(/,\s*(?=https?:\/\/)/);
+    const ids = [];
+    pieces.forEach((piece) => {
+      const m =
+        piece.match(/open\?id=([a-zA-Z0-9_-]+)/) ||
+        piece.match(/\/d\/([a-zA-Z0-9_-]+)/) ||
+        piece.match(/id=([a-zA-Z0-9_-]+)/);
+      if (m) ids.push(m[1]);
+    });
+    return ids;
   }
 
-  function parseCSV(text) {
-    const rows = [];
-    const lines = text.split('\n');
-    for (const line of lines) {
-      const cols = [];
-      let cur = '', inQuotes = false;
-      for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
-        if (ch === '"') { inQuotes = !inQuotes; }
-        else if (ch === ',' && !inQuotes) { cols.push(cur.trim()); cur = ''; }
-        else { cur += ch; }
-      }
-      cols.push(cur.trim());
-      rows.push(cols);
+  function splitLocations(cellText) {
+    if (!cellText) return [];
+    return cellText.split(',').map(s => s.trim()).filter(s => s.length > 0);
+  }
+
+  // Fetches a Drive image through proxy.php (handles rotation/resizing reliably)
+  // instead of linking to Drive directly. Cached per fileId so each photo is only fetched once.
+  const photoBlobCache = {};
+  async function fetchPhotoUrl(fileId) {
+    if (!fileId) return '';
+    if (photoBlobCache[fileId]) return photoBlobCache[fileId];
+    try {
+      const res = await fetch(`/proxy.php?id=${fileId}`);
+      if (!res.ok) return '';
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      photoBlobCache[fileId] = url;
+      return url;
+    } catch (e) {
+      console.error('Photo fetch failed for', fileId, e);
+      return '';
     }
-    return rows;
   }
 
   async function loadCSV() {
     showStatus('Loading your spots...', 0);
     try {
       const deletedSet = await getDeletedSpotsSet();
+      sharedGeocodeCache = await getSharedGeocodeCache();
 
-      const res  = await fetch(CSV_URL);
-      const text = await res.text();
-      const rows = parseCSV(text);
+      const bust = (liveDataUrl.includes('?') ? '&' : '?') + '_=' + Date.now();
+      const res  = await fetch(liveDataUrl + bust, { cache: 'no-store' });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+
+      const rows          = data.mainRows;
+      const decisionRows   = data.decisionRows || [];
+      const overrideRows   = data.overrideRows || [];
+
+      // fileId -> "Yes" | "No" | ""
+      const decisionMap = {};
+      for (let i = 1; i < decisionRows.length; i++) {
+        const fid = decisionRows[i][0];
+        const dec = decisionRows[i][1];
+        if (fid) decisionMap[String(fid).trim()] = (dec || '').toString().trim();
+      }
+
+      // fileId -> { location, correctedFileId }
+      const overridesMap = {};
+      for (let i = 1; i < overrideRows.length; i++) {
+        const fid = overrideRows[i][0];
+        const loc = overrideRows[i][1];
+        const corrected = overrideRows[i][2];
+        if (fid) {
+          overridesMap[String(fid).trim()] = {
+            location: (loc || '').toString().trim(),
+            correctedFileId: (corrected || '').toString().trim(),
+          };
+        }
+      }
+
       clearMarkers();
       let loaded = 0;
       const failedLocations = [];
 
       for (let i = 1; i < rows.length; i++) {
-  const row         = rows[i];
-  const locationRaw = row[LOCATION_COL] || '';
-  const photoRaw    = row[PHOTO_COL]    || '';
-  if (!locationRaw) continue;
+        const imageCell    = rows[i][PHOTO_COL] || '';
+        const locationCell = rows[i][LOCATION_COL] || '';
+        if (!imageCell || !imageCell.startsWith('http')) continue;
 
-  // Split "Kroger Field, Keeneland, Waveland Museum" into separate spots
-  const locations = locationRaw.split(',').map(s => s.trim()).filter(Boolean);
+        const fileIds = extractFileIds(imageCell);
+        const locs    = splitLocations(locationCell);
 
-  // Split the comma-joined photo URLs into an array, use one photo per location if possible
-  const photos = photoRaw.split(',').map(s => s.trim()).filter(Boolean);
+        for (let idx = 0; idx < fileIds.length; idx++) {
+          const fileId = fileIds[idx];
 
-  for (let j = 0; j < locations.length; j++) {
-    const location = locations[j];
-    const photo    = photos[j] || photos[0] || ''; // fall back to first photo if not enough
-    if (deletedSet.has(location)) continue;
+          // Only show photos that were approved in the review tool
+          const decision = (decisionMap[fileId] || '').toLowerCase();
+          if (decision !== 'yes') continue;
 
-    showStatus(`Finding spot ${i} of ${rows.length - 1}...`, 0);
-    const coords = await geocode(location);
-    if (coords) {
-      addSpot(location, coords.lat, coords.lng, driveToDirectUrl(photo), location, false);
-      loaded++;
-    } else {
-      failedLocations.push(location);
-    }
-    await new Promise(r => setTimeout(r, 1000));
-  }
-}
+          let location;
+          if (locs.length === fileIds.length) {
+            location = locs[idx];
+          } else if (locs.length === 1) {
+            location = locs[0];
+          } else {
+            location = locs[idx] || 'Location not provided';
+          }
+
+          // Apply any manual correction saved in the review tool
+          const override = overridesMap[fileId];
+          if (override && override.location) location = override.location;
+          const displayFileId = (override && override.correctedFileId) ? override.correctedFileId : fileId;
+
+          if (deletedSet.has(location)) continue;
+
+          showStatus(`Finding spot ${i} of ${rows.length - 1}...`, 0);
+          const wasCached = !!sharedGeocodeCache[location];
+          const coords = await getCoords(location);
+
+          if (coords) {
+            const photoUrl = await fetchPhotoUrl(displayFileId);
+            addSpot(location, coords.lat, coords.lng, photoUrl, location, false);
+            loaded++;
+          } else {
+            failedLocations.push(location);
+          }
+
+          if (!wasCached) {
+            await new Promise(r => setTimeout(r, 1000)); // only pause when we actually hit Nominatim
+          }
+        }
+      }
 
       // ── ADD YOUR SPONSORED SPOTS BELOW ─────────────────────
       if (!deletedSet.has('Pam Miller')) {
-  await addSponsoredSpot('Pam Miller', '141 E Main St, Lexington, KY 40507', 'https://lh3.googleusercontent.com/gps-cs-s/AHVAwer8QPRbxIBsflLhw-2tpfecH4-pTx9TflUydNdNWGhmWyr4lMwT_gU64n4HANTR1n9-dMAbz4PH3Zes9Zp3B0Vg4psQkR-RpnLJq9dzFWZd5ykabSuAeC452Lw9C_ulOy3KxK4=s1360-w1360-h1020-rw');
-}
-if (!deletedSet.has('Omakase')) {
-  await addSponsoredSpot('Omakase', '848 E High St, Lexington, KY 40502', 'https://lh3.googleusercontent.com/grass-cs/ACvplmPOTQQ3VmQ0OtJ3MXTUYqp7nPijtqS4ePkzkdnu2n7WZMpEVwsLmu5EMkm5RP4dFnUaFmk-R_SdKteis3Kgnm31K4UZwNIBoK5DIlUQbUNWwQBoqFR-8sEj3LEh9qX_qOZt64X3=w326-h312-n-k-no');
-}
-      if (!deletedSet.has("Ford's Fitness Center")) {
-  await addSponsoredSpot("Ford's Fitness Center", '1812 Oxford Cir, Lexington, KY 40504', 'https://lh3.googleusercontent.com/grass-cs/ACvplmMk7fJtAslI7yeXubg780C0CkjO8vp26ZOI1C1Izv6l5YFCLZYn2sD-hNybQIfaSdkGi7XfP9HGJ9XibPWsZDr3YvAAohkTYjKvh1USirngaACepV1gDeEPkgCH6Yqco7sjwEw=w326-h312-n-k-no)');
-}
-      if (!deletedSet.has('North Lime Coffee & Donuts')) {
-  await addSponsoredSpot('North Lime Coffee & Donuts', '3101 Clays Mill Rd, Lexington, KY 40503', 'https://www.facebook.com/northlimecoffeeanddonuts/');
-}
-      if (!deletedSet.has('Fireside Reads Bookshop')) {
-  await addSponsoredSpot('Fireside Reads Bookshop', '109 Springdale Dr, Nicholasville, KY 40356', 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQmTn6swOW2YNQwR0eR73Sz9BV2s64swmlrHaSQAZxn3Q&s=10');
-}
+        await addSponsoredSpot('Pam Miller', '141 E Main St, Lexington, KY 40507', 'https://lh3.googleusercontent.com/gps-cs-s/AHVAwer8QPRbxIBsflLhw-2tpfecH4-pTx9TflUydNdNWGhmWyr4lMwT_gU64n4HANTR1n9-dMAbz4PH3Zes9Zp3B0Vg4psQkR-RpnLJq9dzFWZd5ykabSuAeC452Lw9C_ulOy3KxK4=s1360-w1360-h1020-rw');
+      }
+      if (!deletedSet.has('7 brew')) {
+        await addSponsoredSpot('7 brew', '2895 Richmond Rd', 'https://www.newarkadvocate.com/gcdn/authoring/authoring-images/2024/11/01/PNEW/75997652007-7-brew.jpg?crop=2265,3017,x764,y0');
+      }
       // ───────────────────────────────────────────────────────
 
       // Load any spots anyone has added via Edit mode — shared via Firestore
