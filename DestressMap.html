@@ -724,9 +724,24 @@
       tooltipAnchor: [16, -20]
     });
   }
+const usedCoordinates = {};
+function dedupeCoords(lat, lng) {
+  const key = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+  const count = usedCoordinates[key] || 0;
+  usedCoordinates[key] = count + 1;
+  if (count === 0) return { lat, lng };
 
-  function addSpot(name, lat, lng, photoUrl, address, isSponsored = false) {
-    const marker = L.marker([lat, lng], { icon: createIcon(isSponsored) }).addTo(map);
+  const angle = count * 2.4;
+  const radius = 0.00025 * Math.sqrt(count);
+  return {
+    lat: lat + radius * Math.cos(angle),
+    lng: lng + radius * Math.sin(angle),
+  };
+}
+
+ function addSpot(name, lat, lng, photoUrl, address, isSponsored = false) {
+    const offset = dedupeCoords(lat, lng);
+    const marker = L.marker([offset.lat, offset.lng], { icon: createIcon(isSponsored) }).addTo(map);
 
     const phClass = isSponsored ? 'blue-ph' : '';
     const imgHtml = photoUrl
