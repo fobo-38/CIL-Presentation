@@ -837,6 +837,8 @@ function dedupeCoords(lat, lng) {
     { keywords: ['mirror twin'],              address: '725 National Ave, Lexington, KY 40502' },
     { keywords: ['bharatiya', 'hindu temple'],address: '3050 N Cleveland Rd, Lexington, KY 40516' },
     { keywords: ['willy t'],                  address: '401 Hilltop Avenue, Lexington, KY 40506' },
+    { keywords: ['Roxy'],                  address: ' 269 W Main St, Lexington, KY 40507' },
+    { keywords: ['Springdale', 'Nicholasville'], address: '109 Springdale Dr, Nicholasville, KY 40356' },
   ];
 
   // Strips common generic filler phrases that don't help — and often hurt —
@@ -1029,23 +1031,21 @@ function dedupeCoords(lat, lng) {
 
       // ── ADD YOUR SPONSORED SPOTS BELOW ─────────────────────
       if (!deletedSet.has('Pam Miller')) {
-        await addSponsoredSpot('Pam Miller', '141 E Main St, Lexington, KY 40507', 'https://lh3.googleusercontent.com/gps-cs-s/AHVAwer8QPRbxIBsflLhw-2tpfecH4-pTx9TflUydNdNWGhmWyr4lMwT_gU64n4HANTR1n9-dMAbz4PH3Zes9Zp3B0Vg4psQkR-RpnLJq9dzFWZd5ykabSuAeC452Lw9C_ulOy3KxK4=s1360-w1360-h1020-rw');
+        await addSponsoredSpot('Pam Miller', '141 E Main St, Lexington, KY 40507');
       }
       if (!deletedSet.has('Omakase')) {
-        await addSponsoredSpot('Omakase', '848 E High St, Lexington, KY 40502', 'https://www.facebook.com/OmakaseLex/');
+        await addSponsoredSpot('Omakase', '848 E High St, Lexington, KY 40502');
       }
 
       if (!deletedSet.has("Ford's Fitness Center")) {
-        await addSponsoredSpot("Ford's Fitness Center", '1812 Oxford Cir, Lexington, KY 40504', 'https://www.google.com/imgres?q=fords%20fitness&imgurl=https%3A%2F%2Fprodapilymberfitness.mindbodyonline.com%2Fstudios%2F184485%2Fgallery_images%2F1244303%2Fcropped_IMG_5291.jpeg%3F1708576496&imgrefurl=https%3A%2F%2Fwww.mindbodyonline.com%2Fexplore%2Flocations%2Ffords-fitness-center&docid=BpYaj1v7iJnOeM&tbnid=sBcdH9rHNclDBM&vet=12ahUKEwj45v3K5PiWAxWSGtAFHbu_JGEQnPAOegQIRBAA..i&w=828&h=792&hcb=2&ved=2ahUKEwj45v3K5PiWAxWSGtAFHbu_JGEQnPAOegQIRBAA');
+        await addSponsoredSpot("Ford's Fitness Center", '1812 Oxford Cir, Lexington, KY 40504');
       }
        if (!deletedSet.has('North Lime Coffee & Donuts')) {
-        await addSponsoredSpot('Omakase', '848 E High St, Lexington, KY 40502', 'https://www.google.com/imgres?q=logo%20north%20lime%20coffee%20and%20donuts&imgurl=https%3A%2F%2F3a51e3e728fb276c1604.cdn6.editmysite.com%2Fuploads%2Fb%2F3a51e3e728fb276c1604d3483ecbe247c806dd5e091e2219e6a245a7b2729712%2FtipsAsset%25201%25402x%2520%25281%2529_1627408039.png%3Fwidth%3D2400%26optimize%3Dmedium&imgrefurl=https%3A%2F%2Fwww.northlimeorders.net%2Fproduct%2Ffull-color-logo-tee%2FGCL7OZM3BIQD2JFLWBKMC76M&docid=Oh0Lp9AhvexddM&tbnid=heG2JPBqAN_CcM&vet=12ahUKEwiN2ZDp5PiWAxWG48kDHSJaLzYQnPAOegQIRxAA..i&w=978&h=752&hcb=2&ved=2ahUKEwiN2ZDp5PiWAxWG48kDHSJaLzYQnPAOegQIRxAA');
+        await addSponsoredSpot('North Lime Coffee & Donuts', '101 W Loudon Ave, Lexington, KY 40508');
       }
-       if (!deletedSet.has('Omakase')) {
-        await addSponsoredSpot('Omakase', '101 W Loudon Ave, Lexington, KY 40508', 'https://www.facebook.com/OmakaseLex/');
-      }
+      
        if (!deletedSet.has('Fireside Reads Bookshop')) {
-        await addSponsoredSpot('Fireside Reads Bookshop', '109 Springdale Dr, Nicholasville, KY 40356', 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQT3mC23xv5Gngu_KDZnnKF70vJGRHdkAboJKnu456Jug&s=10');
+        await addSponsoredSpot('Fireside Reads Bookshop', '109 Springdale Dr, Nicholasville, KY 40356');
       }
       // ───────────────────────────────────────────────────────
 
