@@ -331,7 +331,7 @@
     <div class="empty-state" id="empty-state" style="display: none">No submissions to show.</div>
 
     <script>
-      // ===== CONFIGURATION =====
+// ===== CONFIGURATION =====
       const liveDataUrl =
         "https://script.google.com/macros/s/AKfycbwNuQxZZE9-Qwk9H_g19Nn-mD59AxYrGbH67q-kP06HLCY-bs0B5NevIjZTX4ntHiPWhw/exec";
       const appsScriptUrl =
@@ -439,6 +439,33 @@
         }
       }
 
+      // Get the actual current image as a Blob (not just an object URL) so it can be rotated
+      async function fetchImageAsBlob(fileId) {
+        const url = await fetchImage(fileId);
+        if (!url) return null;
+        const res = await fetch(url);
+        return await res.blob();
+      }
+
+      // Rotate a Blob by a given number of degrees (0/90/180/270) using canvas
+      async function rotateImageBlob(blob, degrees) {
+        const bitmap = await createImageBitmap(blob);
+        const rad = (degrees * Math.PI) / 180;
+        const swap = degrees % 180 !== 0;
+        const w = swap ? bitmap.height : bitmap.width;
+        const h = swap ? bitmap.width : bitmap.height;
+
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.translate(w / 2, h / 2);
+        ctx.rotate(rad);
+        ctx.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
+
+        return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+      }
+
       async function loadSubmissions() {
         statusEl.textContent = "Loading...";
         try {
@@ -495,13 +522,10 @@
                 location = locs[idx] || "Location not provided";
               }
 
-              // Apply override location if one has been set
               const override = overridesMap[fileId];
               if (override && override.location) {
                 location = override.location;
               }
-              // Use the replacement image ID if one has been set, but keep the
-              // ORIGINAL fileId as the identity for approve/deny and future edits
               const displayFileId = override && override.correctedFileId ? override.correctedFileId : fileId;
 
               const approved = decisionMap[fileId] || "";
@@ -538,7 +562,6 @@
           const card = document.createElement("div");
           card.className = "card";
 
-          // Placeholder image element - replaced with error fallback if it fails to load
           const imgWrapper = document.createElement("div");
           imgWrapper.className = "img-wrapper";
           const img = document.createElement("img");
@@ -552,17 +575,36 @@
 
           card.appendChild(imgWrapper);
 
-          // Inline edit panel (hidden until Edit is clicked)
+          // ===== Inline edit panel =====
           const editPanel = document.createElement("div");
           editPanel.className = "edit-panel";
           editPanel.innerHTML = `
             <label>Location</label>
             <input type="text" class="edit-location" value="${row.location.replace(/"/g, "&quot;")}">
+
             <label>Replacement Drive link or ID (only if the image won't load)</label>
             <input type="text" class="edit-fileid" placeholder="Paste a working Drive link or file ID">
-            <label>Upload / paste a screenshot directly</label>
-            <input type="file" class="edit-upload" accept="image/*">
+
+            <label>Or edit the image directly (upload, paste, and/or rotate)</label>
+            <div class="image-stage">
+              <div class="image-stage-preview">
+                <div class="image-stage-empty">No image staged yet</div>
+              </div>
+              <div class="image-stage-controls">
+                <button type="button" class="stage-rotate-left" disabled>⟲ Rotate Left</button>
+                <button type="button" class="stage-rotate-right" disabled>⟳ Rotate Right</button>
+                <button type="button" class="stage-clear" disabled>Clear</button>
+              </div>
+            </div>
+            <div class="stage-source-row">
+              <label class="file-btn">
+                Upload File
+                <input type="file" class="edit-upload" accept="image/*">
+              </label>
+              <button type="button" class="stage-use-current">Use Current Image</button>
+            </div>
             <div class="paste-zone" tabindex="0">Click here, then paste an image (Ctrl+V)</div>
+
             <div class="edit-buttons">
               <button class="edit-save-btn">Save</button>
               <button class="edit-cancel-btn">Cancel</button>
@@ -570,25 +612,78 @@
           `;
           card.appendChild(editPanel);
 
-          const pasteZone = editPanel.querySelector(".paste-zone");
-          let pastedFile = null; // holds a pasted image (File/Blob), takes priority if set
+          // ---- Staged image state for this card ----
+          let workingBlob = null; // baseline (unrotated) image Blob
+          let workingSource = null; // 'upload' | 'paste' | 'current' | null
+          let rotationDeg = 0; // 0, 90, 180, 270
 
-          function showPastePreview(file) {
-            pastedFile = file;
-            const url = URL.createObjectURL(file);
-            pasteZone.classList.add("has-image");
-            pasteZone.innerHTML = `
-              <img src="${url}" alt="Pasted preview">
-              <button type="button" class="clear-paste">Clear pasted image</button>
-            `;
-            pasteZone.querySelector(".clear-paste").onclick = (ev) => {
-              ev.stopPropagation();
-              pastedFile = null;
-              pasteZone.classList.remove("has-image");
-              pasteZone.innerHTML = "Click here, then paste an image (Ctrl+V)";
-              pasteZone.tabIndex = 0;
-            };
+          const stagePreview = editPanel.querySelector(".image-stage-preview");
+          const rotateLeftBtn = editPanel.querySelector(".stage-rotate-left");
+          const rotateRightBtn = editPanel.querySelector(".stage-rotate-right");
+          const clearStageBtn = editPanel.querySelector(".stage-clear");
+          const useCurrentBtn = editPanel.querySelector(".stage-use-current");
+          const uploadInput = editPanel.querySelector(".edit-upload");
+          const pasteZone = editPanel.querySelector(".paste-zone");
+
+          async function updateStagePreview() {
+            if (!workingBlob) {
+              stagePreview.innerHTML = `<div class="image-stage-empty">No image staged yet</div>`;
+              rotateLeftBtn.disabled = true;
+              rotateRightBtn.disabled = true;
+              clearStageBtn.disabled = true;
+              return;
+            }
+            rotateLeftBtn.disabled = false;
+            rotateRightBtn.disabled = false;
+            clearStageBtn.disabled = false;
+
+            const displayBlob = rotationDeg === 0 ? workingBlob : await rotateImageBlob(workingBlob, rotationDeg);
+            const url = URL.createObjectURL(displayBlob);
+            stagePreview.innerHTML = `<img src="${url}" alt="Staged preview">`;
           }
+
+          function setWorkingImage(blob, source) {
+            workingBlob = blob;
+            workingSource = source;
+            rotationDeg = 0;
+            updateStagePreview();
+          }
+
+          rotateLeftBtn.onclick = () => {
+            rotationDeg = (rotationDeg - 90 + 360) % 360;
+            updateStagePreview();
+          };
+
+          rotateRightBtn.onclick = () => {
+            rotationDeg = (rotationDeg + 90) % 360;
+            updateStagePreview();
+          };
+
+          clearStageBtn.onclick = () => {
+            workingBlob = null;
+            workingSource = null;
+            rotationDeg = 0;
+            uploadInput.value = "";
+            updateStagePreview();
+          };
+
+          useCurrentBtn.onclick = async () => {
+            useCurrentBtn.disabled = true;
+            useCurrentBtn.textContent = "Loading...";
+            const blob = await fetchImageAsBlob(row.displayFileId);
+            useCurrentBtn.disabled = false;
+            useCurrentBtn.textContent = "Use Current Image";
+            if (blob) {
+              setWorkingImage(blob, "current");
+            } else {
+              alert("Couldn't load the current image to edit.");
+            }
+          };
+
+          uploadInput.addEventListener("change", () => {
+            const file = uploadInput.files[0];
+            if (file) setWorkingImage(file, "upload");
+          });
 
           pasteZone.addEventListener("paste", (ev) => {
             const items = ev.clipboardData && ev.clipboardData.items;
@@ -597,7 +692,7 @@
               if (item.type && item.type.startsWith("image/")) {
                 const file = item.getAsFile();
                 if (file) {
-                  showPastePreview(file);
+                  setWorkingImage(file, "paste");
                   ev.preventDefault();
                   break;
                 }
@@ -616,14 +711,15 @@
           editPanel.querySelector(".edit-save-btn").onclick = async () => {
             const newLocation = editPanel.querySelector(".edit-location").value.trim();
             const rawFileIdInput = editPanel.querySelector(".edit-fileid").value.trim();
-            const uploadInput = editPanel.querySelector(".edit-upload");
-            const pickedFile = uploadInput.files[0];
 
-            // Priority: pasted image > uploaded file > pasted Drive link/ID
-            const imageFile = pastedFile || pickedFile;
+            // Only re-upload an image if the user actually staged one AND
+            // either it's a brand new upload/paste, or they rotated the current image
+            const needsImageUpload =
+              workingBlob && (workingSource === "upload" || workingSource === "paste" || rotationDeg !== 0);
 
-            if (imageFile) {
-              await uploadReplacementImage(row.fileId, newLocation, imageFile, editPanel);
+            if (needsImageUpload) {
+              const finalBlob = rotationDeg === 0 ? workingBlob : await rotateImageBlob(workingBlob, rotationDeg);
+              await uploadReplacementImage(row.fileId, newLocation, finalBlob, editPanel);
             } else {
               let newCorrectedFileId = "";
               if (rawFileIdInput) {
@@ -657,7 +753,7 @@
                 <button class="btn-to-denied" title="Change to denied">✕</button>
               </div>
             `;
-            label.querySelector(".btn-to-pending").onclick = (btnEl) =>
+            label.querySelector(".btn-to-pending").onclick = () =>
               changeStatus(row, "", label.querySelectorAll("button"));
             label.querySelector(".btn-to-denied").onclick = () =>
               changeStatus(row, "No", label.querySelectorAll("button"));
@@ -699,12 +795,10 @@
           card.appendChild(body);
           grid.appendChild(card);
 
-          // Load image async so the grid renders immediately
           fetchImage(row.displayFileId).then((url) => {
             if (url) {
               img.src = url;
             } else {
-              // Show a fallback with a direct Drive link instead of a blank/black box
               const driveUrl = `https://drive.google.com/file/d/${row.displayFileId}/view`;
               imgWrapper.innerHTML = `
                 <div class="card-error">
@@ -712,18 +806,18 @@
                   <a href="${driveUrl}" target="_blank" rel="noopener">Open directly in Google Drive</a>
                 </div>
               `;
-              imgWrapper.appendChild(editBtn); // keep the edit button accessible even on failed loads
+              imgWrapper.appendChild(editBtn);
             }
           });
         }
       }
 
-      // Convert a File object to a plain base64 string (no data: prefix)
+      // Convert a File/Blob object to a plain base64 string (no data: prefix)
       function fileToBase64(file) {
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => {
-            const result = reader.result; // "data:image/jpeg;base64,AAAA..."
+            const result = reader.result;
             const base64 = result.split(",")[1];
             resolve(base64);
           };
@@ -732,13 +826,13 @@
         });
       }
 
-      async function uploadReplacementImage(originalFileId, location, file, editPanel) {
+      async function uploadReplacementImage(originalFileId, location, fileOrBlob, editPanel) {
         const saveBtn = editPanel.querySelector(".edit-save-btn");
         saveBtn.disabled = true;
         saveBtn.textContent = "Uploading...";
 
         try {
-          const base64Data = await fileToBase64(file);
+          const base64Data = await fileToBase64(fileOrBlob);
 
           const res = await fetch(appsScriptUrl, {
             method: "POST",
@@ -748,8 +842,8 @@
               fileId: originalFileId,
               location: location,
               imageData: base64Data,
-              mimeType: file.type || "image/jpeg",
-              fileName: file.name || "replacement.jpg",
+              mimeType: fileOrBlob.type || "image/jpeg",
+              fileName: fileOrBlob.name || "replacement.jpg",
             }),
           });
           const result = await res.json();
@@ -793,7 +887,7 @@
           }
 
           editPanel.classList.remove("open");
-          await loadSubmissions(); // reload so the fix is reflected immediately
+          await loadSubmissions();
         } catch (err) {
           console.error("Failed to save override:", err);
           alert("Failed to save changes. Check console for details.");
@@ -819,7 +913,7 @@
           }
 
           row.approved = newDecision;
-          renderGrid(); // re-render so it moves to the correct filter tab
+          renderGrid();
         } catch (err) {
           console.error("Failed to change status:", err);
           alert("Failed to change status. Check console for details.");
@@ -845,7 +939,7 @@
           }
 
           row.approved = decision;
-          renderGrid(); // re-render to reflect the change / remove from pending filter
+          renderGrid();
         } catch (err) {
           console.error("Failed to submit decision:", err);
           approveBtn.disabled = false;
