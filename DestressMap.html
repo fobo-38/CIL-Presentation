@@ -650,14 +650,19 @@
     }
   }
 
-  async function loadCustomSpots(deletedSet) {
-    const custom = await getCustomSpots();
-    custom.forEach(spot => {
-      if (!deletedSet.has(spot.name)) {
-        addSpot(spot.name, spot.lat, spot.lng, spot.photoUrl || '', spot.name, !!spot.isSponsored);
-      }
-    });
-  }
+  async function resolveCustomSpots(deletedSet) {
+  const custom = await getCustomSpots();
+  return custom
+    .filter(spot => !deletedSet.has(spot.name))
+    .map(spot => ({
+      name: spot.name,
+      lat: spot.lat,
+      lng: spot.lng,
+      photoUrl: spot.photoUrl || '',
+      address: spot.name,
+      isSponsored: !!spot.isSponsored,
+    }));
+}
 
   const editBtn = document.getElementById('edit-mode-btn');
   editBtn.addEventListener('click', () => {
@@ -779,11 +784,11 @@ function dedupeCoords(lat, lng) {
     document.getElementById('count-badge').textContent = `${markerCount} spot${markerCount !== 1 ? 's' : ''}`;
   }
 
-  // Call this to manually add a sponsored spot
-  async function addSponsoredSpot(name, address, photoUrl = '') {
-    const coords = await getCoords(address);
-    if (coords) addSpot(name, coords.lat, coords.lng, photoUrl, address, true);
-  }
+ async function resolveSponsoredSpot(name, address, photoUrl = '') {
+  const coords = await getCoords(address);
+  if (!coords) return null;
+  return { name, lat: coords.lat, lng: coords.lng, photoUrl, address, isSponsored: true };
+}
 
   function clearMarkers() {
     markers.forEach(m => map.removeLayer(m));
@@ -855,7 +860,7 @@ function dedupeCoords(lat, lng) {
   function findKeywordOverride(address) {
     const lower = address.toLowerCase();
     const match = KEYWORD_OVERRIDES.find(entry =>
-      entry.keywords.some(keyword => lower.includes(keyword))
+      entry.keywords.some(keyword => lower.includes(keyword.toLowerCase()))
     );
     return match ? match.address : null;
   }
@@ -939,7 +944,7 @@ function dedupeCoords(lat, lng) {
     }
   }
 
-  async function loadCSV() {
+   async function loadCSV() {
     showStatus('Loading your spots...', 0);
     try {
       const deletedSet = await getDeletedSpotsSet();
@@ -976,8 +981,9 @@ function dedupeCoords(lat, lng) {
         }
       }
 
-      clearMarkers();
-      let loaded = 0;
+      // Compute every spot first, without touching the map yet — this is
+      // what avoids the old pins flashing away during a refresh.
+      const newSpots = [];
       const failedLocations = [];
 
       for (let i = 1; i < rows.length; i++) {
@@ -1017,8 +1023,7 @@ function dedupeCoords(lat, lng) {
 
           if (coords) {
             const photoUrl = await fetchPhotoUrl(displayFileId);
-            addSpot(location, coords.lat, coords.lng, photoUrl, location, false);
-            loaded++;
+            newSpots.push({ name: location, lat: coords.lat, lng: coords.lng, photoUrl, address: location, isSponsored: false });
           } else {
             failedLocations.push(location);
           }
@@ -1031,26 +1036,35 @@ function dedupeCoords(lat, lng) {
 
       // ── ADD YOUR SPONSORED SPOTS BELOW ─────────────────────
       if (!deletedSet.has('Pam Miller')) {
-        await addSponsoredSpot('Pam Miller', '141 E Main St, Lexington, KY 40507');
+        const spot = await resolveSponsoredSpot('Pam Miller', '141 E Main St, Lexington, KY 40507');
+        if (spot) newSpots.push(spot);
       }
       if (!deletedSet.has('Omakase')) {
-        await addSponsoredSpot('Omakase', '848 E High St, Lexington, KY 40502');
+        const spot = await resolveSponsoredSpot('Omakase', '848 E High St, Lexington, KY 40502');
+        if (spot) newSpots.push(spot);
       }
-
       if (!deletedSet.has("Ford's Fitness Center")) {
-        await addSponsoredSpot("Ford's Fitness Center", '1812 Oxford Cir, Lexington, KY 40504');
+        const spot = await resolveSponsoredSpot("Ford's Fitness Center", '1812 Oxford Cir, Lexington, KY 40504');
+        if (spot) newSpots.push(spot);
       }
-       if (!deletedSet.has('North Lime Coffee & Donuts')) {
-        await addSponsoredSpot('North Lime Coffee & Donuts', '101 W Loudon Ave, Lexington, KY 40508');
+      if (!deletedSet.has('North Lime Coffee & Donuts')) {
+        const spot = await resolveSponsoredSpot('North Lime Coffee & Donuts', '101 W Loudon Ave, Lexington, KY 40508');
+        if (spot) newSpots.push(spot);
       }
-      
-       if (!deletedSet.has('Fireside Reads Bookshop')) {
-        await addSponsoredSpot('Fireside Reads Bookshop', '109 Springdale Dr, Nicholasville, KY 40356');
+      if (!deletedSet.has('Fireside Reads Bookshop')) {
+        const spot = await resolveSponsoredSpot('Fireside Reads Bookshop', '109 Springdale Dr, Nicholasville, KY 40356');
+        if (spot) newSpots.push(spot);
       }
       // ───────────────────────────────────────────────────────
 
-      // Load any spots anyone has added via Edit mode — shared via Firestore
-      await loadCustomSpots(deletedSet);
+      // Spots anyone has added via Edit mode — shared via Firestore
+      const customSpots = await resolveCustomSpots(deletedSet);
+      newSpots.push(...customSpots);
+
+      // Everything is ready — swap old pins for new ones in one instant step
+      clearMarkers();
+      newSpots.forEach(s => addSpot(s.name, s.lat, s.lng, s.photoUrl, s.address, s.isSponsored));
+      const loaded = newSpots.length;
 
       if (loaded === 0) {
         showStatus('No spots found yet');
