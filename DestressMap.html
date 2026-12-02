@@ -322,124 +322,6 @@
     .leaflet-tile {
       filter: grayscale(75%) contrast(0.95) brightness(1.05);
     }
-
-    /* Edit mode toggle button */
-    #edit-mode-btn, #add-spot-btn {
-      background: transparent;
-      border: 1px solid var(--sage-light);
-      color: var(--cream);
-      font-size: 0.72rem;
-      padding: 4px 12px;
-      border-radius: 20px;
-      font-weight: 500;
-      letter-spacing: 0.03em;
-      cursor: pointer;
-      font-family: 'DM Sans', sans-serif;
-      transition: background 0.15s, color 0.15s;
-    }
-
-    #edit-mode-btn:hover, #add-spot-btn:hover { background: rgba(181, 205, 183, 0.15); }
-
-    #edit-mode-btn.active {
-      background: var(--sage);
-      color: white;
-      border-color: var(--sage);
-    }
-
-    body.edit-mode #map { cursor: crosshair; }
-
-    /* Add-spot modal */
-    #add-spot-modal {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.55);
-      z-index: 9998;
-      align-items: center;
-      justify-content: center;
-    }
-
-    #add-spot-modal.open { display: flex; }
-
-    #add-spot-inner {
-      background: white;
-      border-radius: 14px;
-      padding: 22px 24px;
-      width: 300px;
-      box-shadow: 0 16px 48px rgba(0,0,0,0.3);
-    }
-
-    #add-spot-inner h3 {
-      font-family: 'Playfair Display', serif;
-      font-size: 1.05rem;
-      margin-bottom: 4px;
-    }
-
-    #add-spot-inner p {
-      font-size: 0.75rem;
-      color: var(--muted);
-      margin-bottom: 14px;
-    }
-
-    #add-spot-inner input {
-      width: 100%;
-      font-family: 'DM Sans', sans-serif;
-      font-size: 0.85rem;
-      padding: 9px 11px;
-      border: 1px solid #e0dace;
-      border-radius: 8px;
-      margin-bottom: 10px;
-      color: var(--warm-dark);
-    }
-
-    #add-spot-inner input:focus { outline: 2px solid var(--sage-light); }
-
-    .add-spot-type {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .add-spot-type label {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      font-size: 0.8rem;
-      padding: 8px 0;
-      border: 1px solid #e0dace;
-      border-radius: 8px;
-      cursor: pointer;
-      color: var(--muted);
-      transition: border-color 0.15s, color 0.15s;
-    }
-
-    .add-spot-type input { width: auto; margin: 0; }
-
-    .add-spot-type input:checked + span { color: var(--warm-dark); font-weight: 500; }
-
-    .add-spot-type:has(input:checked) label:has(input:checked) { border-color: var(--sage); }
-
-    .add-spot-buttons {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      margin-top: 6px;
-    }
-
-    .add-spot-buttons button {
-      font-family: 'DM Sans', sans-serif;
-      font-size: 0.8rem;
-      padding: 7px 14px;
-      border-radius: 8px;
-      border: none;
-      cursor: pointer;
-      font-weight: 500;
-    }
-
-    #add-spot-cancel { background: #f0ece3; color: var(--warm-dark); }
-    #add-spot-save   { background: var(--sage); color: white; }
   </style>
 </head>
 <body>
@@ -447,8 +329,6 @@
 <header>
   <h1>Destress Map</h1>
   <p>Places to destress</p>
-  <button id="add-spot-btn">+ Add Spot</button>
-  <button id="edit-mode-btn">✏️ Edit</button>
   <span class="badge" id="count-badge">0 spots</span>
 </header>
 
@@ -480,29 +360,11 @@
 
 <div id="status-bar"></div>
 
-<!-- Add Spot Modal -->
-<div id="add-spot-modal">
-  <div id="add-spot-inner">
-    <h3>Add a Spot</h3>
-    <p>Dropped at the point you clicked on the map.</p>
-    <input id="add-spot-name" type="text" placeholder="Location name" />
-    <input id="add-spot-photo" type="text" placeholder="Photo URL (optional)" />
-    <div class="add-spot-type">
-      <label><input type="radio" name="add-spot-type" value="destress" checked><span>🟢 Destress Spot</span></label>
-      <label><input type="radio" name="add-spot-type" value="sponsor"><span>🔵 Sponsor</span></label>
-    </div>
-    <div class="add-spot-buttons">
-      <button id="add-spot-cancel">Cancel</button>
-      <button id="add-spot-save">Save</button>
-    </div>
-  </div>
-</div>
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-  // Firebase — shared storage so add/delete edits show up for everyone
+  // Firebase — shared storage (geocode cache, plus previously saved custom/deleted spots)
   const firebaseConfig = {
     apiKey: "AIzaSyCsrpBYDry4gjwtsaiFg3nw7d2MdqPIlxE",
     authDomain: "destress-map.firebaseapp.com",
@@ -552,9 +414,9 @@
   const map = L.map('map', { center: [38.0406, -84.5037], zoom: 13, zoomControl: true });
 
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution: '© OpenStreetMap contributors',
-  maxZoom: 19
-}).addTo(map);
+    attribution: '© OpenStreetMap contributors',
+    maxZoom: 19
+  }).addTo(map);
 
   // ── SHARED GEOCODE CACHE (Firestore) ──────────────────────────
   // Once ANY visitor's browser successfully geocodes a location, the
@@ -600,12 +462,9 @@
 
   let markers = [];
   let markerCount = 0;
-  let editMode = false;
 
-  // ── EDIT MODE: add/delete spots, shared with everyone via Firestore ──
-  // "deletedSpots" collection hides a spot (by name) for all visitors.
-  // "customSpots" collection holds spots anyone has added through the UI.
-
+  // Spots that were previously deleted or added via the old Edit mode
+  // are still respected here (read-only now).
   async function getDeletedSpotsSet() {
     try {
       const snapshot = await db.collection('deletedSpots').get();
@@ -613,20 +472,6 @@
     } catch (e) {
       console.error('Could not load deleted spots:', e);
       return new Set();
-    }
-  }
-
-  async function deleteSpotByName(name, marker) {
-    map.removeLayer(marker);
-    markers = markers.filter(m => m !== marker);
-    markerCount--;
-    document.getElementById('count-badge').textContent = `${markerCount} spot${markerCount !== 1 ? 's' : ''}`;
-
-    try {
-      await db.collection('deletedSpots').add({ name, deletedAt: Date.now() });
-    } catch (e) {
-      console.error('Could not save deletion:', e);
-      showStatus('Could not save — check your connection', 3000);
     }
   }
 
@@ -640,84 +485,19 @@
     }
   }
 
-  async function saveCustomSpot(name, lat, lng, photoUrl, isSponsored) {
-    try {
-      await db.collection('customSpots').add({ name, lat, lng, photoUrl, isSponsored, createdAt: Date.now() });
-      addSpot(name, lat, lng, photoUrl, name, isSponsored);
-    } catch (e) {
-      console.error('Could not save spot:', e);
-      showStatus('Could not save — check your connection', 3000);
-    }
-  }
-
   async function resolveCustomSpots(deletedSet) {
-  const custom = await getCustomSpots();
-  return custom
-    .filter(spot => !deletedSet.has(spot.name))
-    .map(spot => ({
-      name: spot.name,
-      lat: spot.lat,
-      lng: spot.lng,
-      photoUrl: spot.photoUrl || '',
-      address: spot.name,
-      isSponsored: !!spot.isSponsored,
-    }));
-}
-
-  const editBtn = document.getElementById('edit-mode-btn');
-  editBtn.addEventListener('click', () => {
-    editMode = !editMode;
-    editBtn.classList.toggle('active', editMode);
-    editBtn.textContent = editMode ? '✓ Done' : '✏️ Edit';
-    showStatus(
-      editMode ? 'Click a pin to delete it' : '',
-      editMode ? 0 : 2000
-    );
-  });
-
-  document.getElementById('add-spot-btn').addEventListener('click', openAddSpotModal);
-
-  let pendingLatLng = null;
-  const addModal      = document.getElementById('add-spot-modal');
-  const addNameInput  = document.getElementById('add-spot-name');
-  const addPhotoInput = document.getElementById('add-spot-photo');
-  const addSaveBtn    = document.getElementById('add-spot-save');
-
-  function openAddSpotModal() {
-    addNameInput.value = '';
-    addPhotoInput.value = '';
-    document.querySelector('input[name="add-spot-type"][value="destress"]').checked = true;
-    addSaveBtn.textContent = 'Save';
-    addSaveBtn.disabled = false;
-    addModal.classList.add('open');
-    addNameInput.focus();
+    const custom = await getCustomSpots();
+    return custom
+      .filter(spot => !deletedSet.has(spot.name))
+      .map(spot => ({
+        name: spot.name,
+        lat: spot.lat,
+        lng: spot.lng,
+        photoUrl: spot.photoUrl || '',
+        address: spot.name,
+        isSponsored: !!spot.isSponsored,
+      }));
   }
-
-  function closeAddSpotModal() {
-    addModal.classList.remove('open');
-  }
-
-  document.getElementById('add-spot-cancel').addEventListener('click', closeAddSpotModal);
-  addSaveBtn.addEventListener('click', async () => {
-    const name  = addNameInput.value.trim();
-    const photo = addPhotoInput.value.trim();
-    const isSponsored = document.querySelector('input[name="add-spot-type"]:checked').value === 'sponsor';
-    if (!name) return;
-
-    addSaveBtn.textContent = 'Finding it...';
-    addSaveBtn.disabled = true;
-
-    const coords = await getCoords(name);
-
-    if (coords) {
-      saveCustomSpot(name, coords.lat, coords.lng, photo, isSponsored);
-      closeAddSpotModal();
-    } else {
-      addSaveBtn.textContent = 'Not found — try a fuller name';
-      addSaveBtn.disabled = false;
-    }
-  });
-  addModal.addEventListener('click', (e) => { if (e.target === addModal) closeAddSpotModal(); });
 
   function createIcon(isSponsored) {
     const colorClass = isSponsored ? 'blue' : 'green';
@@ -729,22 +509,23 @@
       tooltipAnchor: [16, -20]
     });
   }
-const usedCoordinates = {};
-function dedupeCoords(lat, lng) {
-  const key = `${lat.toFixed(5)},${lng.toFixed(5)}`;
-  const count = usedCoordinates[key] || 0;
-  usedCoordinates[key] = count + 1;
-  if (count === 0) return { lat, lng };
 
-  const angle = count * 2.4;
-  const radius = 0.00025 * Math.sqrt(count);
-  return {
-    lat: lat + radius * Math.cos(angle),
-    lng: lng + radius * Math.sin(angle),
-  };
-}
+  const usedCoordinates = {};
+  function dedupeCoords(lat, lng) {
+    const key = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+    const count = usedCoordinates[key] || 0;
+    usedCoordinates[key] = count + 1;
+    if (count === 0) return { lat, lng };
 
- function addSpot(name, lat, lng, photoUrl, address, isSponsored = false) {
+    const angle = count * 2.4;
+    const radius = 0.00025 * Math.sqrt(count);
+    return {
+      lat: lat + radius * Math.cos(angle),
+      lng: lng + radius * Math.sin(angle),
+    };
+  }
+
+  function addSpot(name, lat, lng, photoUrl, address, isSponsored = false) {
     const offset = dedupeCoords(lat, lng);
     const marker = L.marker([offset.lat, offset.lng], { icon: createIcon(isSponsored) }).addTo(map);
 
@@ -770,13 +551,7 @@ function dedupeCoords(lat, lng) {
     });
 
     marker.on('click', () => {
-      if (editMode) {
-        if (confirm(`Delete "${name}"?`)) {
-          deleteSpotByName(name, marker); // async, fires and updates immediately in the UI
-        }
-      } else {
-        openLightbox(photoUrl, name, address, isSponsored);
-      }
+      openLightbox(photoUrl, name, address, isSponsored);
     });
 
     markers.push(marker);
@@ -784,11 +559,11 @@ function dedupeCoords(lat, lng) {
     document.getElementById('count-badge').textContent = `${markerCount} spot${markerCount !== 1 ? 's' : ''}`;
   }
 
- async function resolveSponsoredSpot(name, address, photoUrl = '') {
-  const coords = await getCoords(address);
-  if (!coords) return null;
-  return { name, lat: coords.lat, lng: coords.lng, photoUrl, address, isSponsored: true };
-}
+  async function resolveSponsoredSpot(name, address, photoUrl = '') {
+    const coords = await getCoords(address);
+    if (!coords) return null;
+    return { name, lat: coords.lat, lng: coords.lng, photoUrl, address, isSponsored: true };
+  }
 
   function clearMarkers() {
     markers.forEach(m => map.removeLayer(m));
@@ -896,10 +671,9 @@ function dedupeCoords(lat, lng) {
   }
 
   // ── LIVE DATA (shared with review.html's approve/deny/edit tool) ──
-  // Instead of the plain published CSV, this pulls from the same Apps
-  // Script endpoint the review tool uses — so the map automatically
-  // respects approved/denied photos and any location or image corrections
-  // saved there.
+  // Pulls from the same Apps Script endpoint the review tool uses — so the
+  // map respects approved/denied photos and any location or image
+  // corrections saved there.
   const liveDataUrl = "https://script.google.com/macros/s/AKfycbwNuQxZZE9-Qwk9H_g19Nn-mD59AxYrGbH67q-kP06HLCY-bs0B5NevIjZTX4ntHiPWhw/exec";
   const LOCATION_COL = 2;
   const PHOTO_COL    = 1;
@@ -944,7 +718,7 @@ function dedupeCoords(lat, lng) {
     }
   }
 
-   async function loadCSV() {
+  async function loadCSV() {
     showStatus('Loading your spots...', 0);
     try {
       const deletedSet = await getDeletedSpotsSet();
@@ -981,9 +755,8 @@ function dedupeCoords(lat, lng) {
         }
       }
 
-      // Compute every spot first, without touching the map yet — this is
-      // what avoids the old pins flashing away during a refresh.
-      const newSpots = [];
+      clearMarkers();
+      let loaded = 0;
       const failedLocations = [];
 
       for (let i = 1; i < rows.length; i++) {
@@ -1023,7 +796,8 @@ function dedupeCoords(lat, lng) {
 
           if (coords) {
             const photoUrl = await fetchPhotoUrl(displayFileId);
-            newSpots.push({ name: location, lat: coords.lat, lng: coords.lng, photoUrl, address: location, isSponsored: false });
+            addSpot(location, coords.lat, coords.lng, photoUrl, location, false);
+            loaded++;
           } else {
             failedLocations.push(location);
           }
@@ -1034,37 +808,35 @@ function dedupeCoords(lat, lng) {
         }
       }
 
-      // ── ADD YOUR SPONSORED SPOTS BELOW ─────────────────────
+      // ── SPONSORED SPOTS ────────────────────────────────────
       if (!deletedSet.has('Pam Miller')) {
         const spot = await resolveSponsoredSpot('Pam Miller', '141 E Main St, Lexington, KY 40507');
-        if (spot) newSpots.push(spot);
+        if (spot) { addSpot(spot.name, spot.lat, spot.lng, spot.photoUrl, spot.address, true); loaded++; }
       }
       if (!deletedSet.has('Omakase')) {
         const spot = await resolveSponsoredSpot('Omakase', '848 E High St, Lexington, KY 40502');
-        if (spot) newSpots.push(spot);
+        if (spot) { addSpot(spot.name, spot.lat, spot.lng, spot.photoUrl, spot.address, true); loaded++; }
       }
       if (!deletedSet.has("Ford's Fitness Center")) {
         const spot = await resolveSponsoredSpot("Ford's Fitness Center", '1812 Oxford Cir, Lexington, KY 40504');
-        if (spot) newSpots.push(spot);
+        if (spot) { addSpot(spot.name, spot.lat, spot.lng, spot.photoUrl, spot.address, true); loaded++; }
       }
       if (!deletedSet.has('North Lime Coffee & Donuts')) {
         const spot = await resolveSponsoredSpot('North Lime Coffee & Donuts', '101 W Loudon Ave, Lexington, KY 40508');
-        if (spot) newSpots.push(spot);
+        if (spot) { addSpot(spot.name, spot.lat, spot.lng, spot.photoUrl, spot.address, true); loaded++; }
       }
       if (!deletedSet.has('Fireside Reads Bookshop')) {
         const spot = await resolveSponsoredSpot('Fireside Reads Bookshop', '109 Springdale Dr, Nicholasville, KY 40356');
-        if (spot) newSpots.push(spot);
+        if (spot) { addSpot(spot.name, spot.lat, spot.lng, spot.photoUrl, spot.address, true); loaded++; }
       }
       // ───────────────────────────────────────────────────────
 
-      // Spots anyone has added via Edit mode — shared via Firestore
+      // Spots previously added via the old Edit mode — still shown
       const customSpots = await resolveCustomSpots(deletedSet);
-      newSpots.push(...customSpots);
-
-      // Everything is ready — swap old pins for new ones in one instant step
-      clearMarkers();
-      newSpots.forEach(s => addSpot(s.name, s.lat, s.lng, s.photoUrl, s.address, s.isSponsored));
-      const loaded = newSpots.length;
+      customSpots.forEach(s => {
+        addSpot(s.name, s.lat, s.lng, s.photoUrl, s.address, s.isSponsored);
+        loaded++;
+      });
 
       if (loaded === 0) {
         showStatus('No spots found yet');
@@ -1082,16 +854,6 @@ function dedupeCoords(lat, lng) {
   }
 
   loadCSV();
-
-// Auto-refresh so new approvals/additions show up without anyone
-// needing to manually hit reload — handy for a live event day.
-// Remove this block later if you'd rather go back to manual refresh only.
-let isRefreshing = false;
-setInterval(() => {
-  if (isRefreshing) return;
-  isRefreshing = true;
-  loadCSV().finally(() => { isRefreshing = false; });
-}, 30000); // every 30 seconds
 </script>
 </body>
 </html>
