@@ -579,10 +579,6 @@
     if (duration) setTimeout(() => bar.classList.remove('visible'), duration);
   }
 
-  // ── AUTOMATIC GEOCODE CACHE (browser-based, no manual work) ──
-  // Once a location is looked up, it's saved in this browser's storage
-  // and never geocoded again on this device — automatically, no copy-pasting.
-
   function getCache() {
     try {
       return JSON.parse(localStorage.getItem('geocodeCache') || '{}');
